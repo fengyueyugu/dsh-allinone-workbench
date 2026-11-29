@@ -347,7 +347,6 @@ export function buildCliCommand({
   if (cliKey === 'antigravity') {
     const args = [
       '--output-format', 'stream-json',
-      '--mode', 'auto',
       '--dangerously-skip-permissions',
       '--model', cliModelArg,
     ];
