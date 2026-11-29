@@ -1,0 +1,48 @@
+{
+  "$schema": "https://raw.githubusercontent.com/iOfficeAI/AionHub/spec/v0/extension-manifest.schema.json",
+  "name": "personal-workbench-suite",
+  "displayName": "Personal AI Workbench Suite",
+  "version": "1.0.0",
+  "description": "个人开发工作台树外扩展：接入 DeepSeek Harness (ACP)、本地 WorkBuddy/CodeBuddy、配额雷达与 Harness 中枢微前端，上游升级零冲击。",
+  "author": "Personal Workbench",
+  "engine": {
+    "aionui": ">=1.0.0"
+  },
+  "contributes": {
+    "acpAdapters": [
+      {
+        "id": "deepseek-harness",
+        "name": "DeepSeek Harness (dsh)",
+        "description": "本地 DeepSeek Harness Cordis 运行时（ACP stdio，共享 ~/.harness/AGENTS.md 与本地 oMLX）",
+        "connectionType": "stdio",
+        "cliCommand": "dsh",
+        "defaultCliPath": "/usr/local/bin/dsh",
+        "acpArgs": ["--profile", "acp"],
+        "authRequired": false,
+        "supportsStreaming": true
+      },
+      {
+        "id": "antigravity-agy",
+        "name": "Antigravity (agy)",
+        "description": "Google Antigravity CLI 官方 ACP 服务（Gemini/Claude 模型池）",
+        "connectionType": "stdio",
+        "cliCommand": "agy",
+        "defaultCliPath": "agy",
+        "acpArgs": ["acp"],
+        "authRequired": false,
+        "supportsStreaming": true
+      }
+    ],
+    "settingsTabs": [
+      {
+        "id": "workbench-hub",
+        "name": "配额雷达 & Harness",
+        "entryPoint": "webui/index.html",
+        "position": {
+          "anchor": "capabilities",
+          "placement": "after"
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+# Runtime logs & PIDs (never commit personal runtime output)
+harness/logs/
+*.log
+*.pid
+
+# Local personal state, caches, telemetry & project maps (auto-generated on first run)
+harness/state/
+
+# Personal live quota ledger (auto-bootstrapped from subscriptions.example.json)
+harness/quota/subscriptions.json
+
+# Secrets & environment files (defense-in-depth)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+.credentials.yaml
+credentials.json
+auth.json
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.tmp.*
+*.bak
+node_modules/

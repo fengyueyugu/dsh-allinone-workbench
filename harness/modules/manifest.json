@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-29T17:22:45.678Z",
+  "modules": [
+    {
+      "id": "01-persona-and-communication",
+      "file": "01-persona-and-communication.md",
+      "title": "01 · 沟通与实证铁律",
+      "badge": "核心常驻",
+      "description": "角色定位、中文结论先行、实证优先与冲突澄清原则",
+      "enabled": true
+    },
+    {
+      "id": "02-boundaries-and-authorization",
+      "file": "02-boundaries-and-authorization.md",
+      "title": "02 · 变更授权与安全边界",
+      "badge": "硬性护栏",
+      "description": "重大变更先确认、纯分析不改业务代码、禁改草稿区与零密钥泄露",
+      "enabled": true
+    },
+    {
+      "id": "03-engineering-and-verification",
+      "file": "03-engineering-and-verification.md",
+      "title": "03 · 工程纪律与确定性门禁",
+      "badge": "质量门禁",
+      "description": "最小改动、树外解耦、先验证后汇报、小步提交与文档同步",
+      "enabled": true
+    },
+    {
+      "id": "04-progressive-disclosure",
+      "file": "04-progressive-disclosure.md",
+      "title": "04 · 任务路由与按需规范",
+      "badge": "渐进披露",
+      "description": "仅在触发开发计划/审计报告/调研设计时按需加载详版模板，节省日常上下文",
+      "enabled": true
+    },
+    {
+      "id": "05-compute-and-hierarchy",
+      "file": "05-compute-and-hierarchy.md",
+      "title": "05 · 多引擎算力与层级覆盖",
+      "badge": "算力与优先级",
+      "description": "本机 oMLX 隐私优先、防浪费官方 CLI 路由与全局/项目规则优先级",
+      "enabled": true
+    }
+  ],
+  "references": [
+    {
+      "id": "dev-plan-standard",
+      "file": "../references/dev-plan-standard.md",
+      "title": "按需模板 · 开发计划永久规范",
+      "badge": "按需加载",
+      "description": "仅当编写/更新 docs/plan/* 时加载：AI 工时、状态 4 枚举、Mermaid DAG、原子交接"
+    },
+    {
+      "id": "advice-report-standard",
+      "file": "../references/advice-report-standard.md",
+      "title": "按需模板 · 建议与审计报告规范",
+      "badge": "按需加载",
+      "description": "仅当编写/更新 docs/advices/* 时加载：单文件离线 HTML、0→N 骨架、内联 SVG、源码证据"
+    }
+  ]
+}

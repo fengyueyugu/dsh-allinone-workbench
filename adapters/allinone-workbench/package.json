@@ -1,0 +1,33 @@
+{
+  "name": "allinone-workbench",
+  "version": "2.0.0",
+  "private": true,
+  "description": "All-in-One Personal AI Workbench 插件：原生集成 Antigravity/Codex/Kiro 官方 CLI 模型与思考强度选择器、Antigravity 风格环形余量面板、跨模型上下文无缝桥接、动态底部状态栏重算、同名自动/非同名弹窗项目映射、科技感配额与多 Agent 联动调度中枢（零 API 代理、零源码侵入）。",
+  "type": "module",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "catalog.js",
+    "context-bridge.js",
+    "cli-runners.js",
+    "cordis.patch.yml"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-ui-model-selection"
+      ]
+    }
+  }
+}

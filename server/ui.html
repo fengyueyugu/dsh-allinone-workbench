@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>All-in-One Workbench · Studio Control Plane</title>
+<style>
+  :root {
+    --canvas: #eef2fb;
+    --canvas-mesh:
+      radial-gradient(680px 420px at 8% -4%, rgba(99, 102, 241, 0.14), transparent 64%),
+      radial-gradient(560px 380px at 94% 4%, rgba(14, 165, 233, 0.12), transparent 62%),
+      radial-gradient(580px 400px at 50% 106%, rgba(16, 185, 129, 0.08), transparent 65%),
+      #eef2fb;
+    --header: rgba(255, 255, 255, 0.78);
+    --card: rgba(255, 255, 255, 0.84);
+    --well: rgba(241, 245, 253, 0.80);
+    --input: rgba(255, 255, 255, 0.92);
+    --border: rgba(148, 163, 184, 0.28);
+    --border-strong: rgba(100, 116, 139, 0.34);
+    --specular: inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    --shadow: 0 4px 18px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --ink: #0f172a;
+    --ink2: #475569;
+    --muted: #64748b;
+    --accent: #4f46e5;
+    --accent-grad: linear-gradient(135deg, #4f46e5 0%, #0284c7 100%);
+    --accent-soft: rgba(79, 70, 229, 0.10);
+    --accent-ink: #4338ca;
+    --accent-border: rgba(99, 102, 241, 0.36);
+    --violet: #7c3aed;
+    --violet-soft: rgba(124, 58, 237, 0.10);
+    --ok: #059669;
+    --ok-soft: rgba(5, 150, 105, 0.10);
+    --sky: #0284c7;
+    --sky-soft: rgba(2, 132, 199, 0.10);
+    --warn: #d97706;
+    --warn-soft: rgba(217, 119, 6, 0.11);
+    --danger: #e11d48;
+    --danger-soft: rgba(225, 29, 72, 0.10);
+    --rose: #db2777;
+    --rose-soft: rgba(219, 39, 119, 0.10);
+    --ring-track: rgba(148, 163, 184, 0.24);
+    --grid-line: rgba(148, 163, 184, 0.22);
+    --console: rgba(241, 245, 253, 0.94);
+    --console-ink: #1e293b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--canvas-mesh);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Segoe UI", sans-serif;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+  .mono { font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace; font-variant-numeric: tabular-nums; }
+  @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+  .spin { animation: spin 0.8s linear infinite; display: inline-block; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 20px 22px 64px; }
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px;
+    background: var(--header); backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%);
+    border: 1px solid var(--border); border-radius: 17px;
+    padding: 14px 20px; margin-bottom: 14px; box-shadow: var(--specular), var(--shadow);
+  }
+  .brand { display: flex; align-items: center; gap: 11px; }
+  .brand-dot {
+    width: 34px; height: 34px; border-radius: 10px; background: var(--accent-grad); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center; font-weight: 800; font-size: 14px;
+    box-shadow: 0 6px 18px rgba(99, 102, 241, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  }
+  .brand h1 { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+  .brand small { display: block; font-size: 11.5px; color: var(--muted); }
+  .nav {
+    display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px;
+    padding: 6px; background: var(--header);
+    border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--specular);
+  }
+  .tab {
+    border: 1px solid transparent; background: transparent; color: var(--ink2);
+    padding: 7px 13px; border-radius: 10px; font-size: 12.5px; font-weight: 500; cursor: pointer;
+  }
+  .tab.active {
+    background: var(--accent-soft); border-color: var(--accent-border); color: var(--accent-ink); font-weight: 700;
+    box-shadow: var(--specular);
+  }
+  .tab[data-tab="tokens"].active { background: var(--sky-soft); border-color: rgba(56,189,248,0.45); color: var(--sky); }
+  .tab[data-tab="models"].active { background: var(--violet-soft); border-color: rgba(167,139,250,0.45); color: var(--violet); }
+  .tab[data-tab="cli"].active { background: var(--ok-soft); border-color: rgba(52,211,153,0.45); color: var(--ok); }
+  .tab[data-tab="dispatch"].active { background: var(--warn-soft); border-color: rgba(251,191,36,0.45); color: var(--warn); }
+  .tab[data-tab="harness"].active { background: var(--rose-soft); border-color: rgba(244,114,182,0.45); color: var(--rose); }
+  .btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    border: 1px solid var(--border-strong); background: var(--card); color: var(--ink);
+    padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 500; cursor: pointer;
+    box-shadow: var(--specular);
+  }
+  .btn:hover:not(:disabled) { border-color: var(--accent-border); }
+  .btn.pri { border-color: var(--accent-border); background: var(--accent-grad); color: #fff; font-weight: 600; box-shadow: 0 4px 12px rgba(79,70,229,0.24), inset 0 1px 0 rgba(255,255,255,0.24); }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; margin-bottom: 16px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border); border-radius: 15px;
+    padding: 18px 20px; box-shadow: var(--specular), var(--shadow);
+    contain: layout style;
+  }
+  .card h3 { margin: 0 0 4px; font-size: 14.5px; color: var(--ink); }
+  .sub { font-size: 11.5px; color: var(--ink2); }
+  .muted { font-size: 11.5px; color: var(--muted); }
+  .kpi { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; margin: 6px 0 4px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600;
+    padding: 2px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .b-ok { background: var(--ok-soft); color: var(--ok); }
+  .b-sky { background: var(--sky-soft); color: var(--sky); }
+  .b-violet { background: var(--violet-soft); color: var(--violet); }
+  .b-warn { background: var(--warn-soft); color: var(--warn); }
+  .b-danger { background: var(--danger-soft); color: var(--danger); }
+  .b-accent { background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent-border); }
+  .b-muted { background: var(--well); color: var(--ink2); border: 1px solid var(--border); }
+  .ext-col {
+    background: var(--well); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .ext-list { display: flex; flex-direction: column; gap: 6px; max-height: 230px; overflow-y: auto; }
+  .ext-item { background: var(--card); border: 1px solid var(--border); border-radius: 9px; padding: 7px 10px; }
+  .well {
+    display: flex; flex-direction: column; gap: 9px; padding: 11px 13px; border-radius: 11px;
+    background: var(--well); border: 1px solid var(--border); margin: 11px 0;
+  }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  input, select, textarea {
+    background: var(--input); border: 1px solid var(--border-strong); color: var(--ink);
+    border-radius: 9px; padding: 7px 10px; font-size: 12.5px; outline: none;
+  }
+  textarea { width: 100%; min-height: 280px; resize: vertical; line-height: 1.55; }
+  pre {
+    margin: 0; background: var(--console); color: var(--console-ink); border: 1px solid var(--border);
+    padding: 14px 16px; border-radius: 11px; font-size: 12px; white-space: pre-wrap;
+    word-break: break-word; min-height: 110px; max-height: 300px; overflow-y: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th { text-align: left; padding: 8px 10px; color: var(--muted); border-bottom: 1px solid var(--border); font-weight: 600; }
+  td { padding: 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  .wl-card {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+    padding: 12px 14px; border-radius: 11px; border: 1px solid var(--border);
+    cursor: pointer; transition: all 120ms ease;
+  }
+  .wl-card.on { background: var(--well); border-color: var(--accent-border); }
+  .wl-card.off { opacity: 0.55; }
+  .toggle {
+    width: 36px; height: 20px; border-radius: 999px; background: var(--ring-track); padding: 2px;
+    display: flex; align-items: center; justify-content: flex-start; flex: none;
+  }
+  .toggle.on { background: var(--accent); justify-content: flex-end; }
+  .toggle i { width: 16px; height: 16px; border-radius: 999px; background: #fff; display: block; }
+  .toast {
+    position: fixed; right: 20px; bottom: 20px; background: var(--card); border: 1px solid var(--accent-border);
+    color: var(--ink); padding: 10px 16px; border-radius: 11px; font-size: 12.5px; font-weight: 600;
+    box-shadow: var(--shadow); opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 999;
+  }
+  .toast.show { opacity: 1; }
+  .slide-mask {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.24); z-index: 950;
+    display: none; justify-content: flex-end; padding: 14px;
+  }
+  .slide-mask.open { display: flex; }
+  .slide-sheet {
+    width: min(650px, calc(100vw - 28px)); height: 100%;
+    background: var(--canvas-mesh); backdrop-filter: blur(20px) saturate(160%); -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid var(--border-strong); border-radius: 18px;
+    box-shadow: 0 22px 58px rgba(15, 23, 42, 0.22), var(--specular);
+    display: flex; flex-direction: column; overflow: hidden;
+  }
+  .tpl-chip {
+    padding: 4px 10px; border-radius: 999px; font-size: 11.5px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--well); color: var(--ink2); font-weight: 500;
+  }
+  .tpl-chip.active { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+  .seg-bar {
+    padding: 9px 18px; background: var(--header); border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 8px; flex: none;
+  }
+  .seg-btn {
+    padding: 5px 12px; border-radius: 999px; font-size: 12px; cursor: pointer;
+    border: 1px solid var(--border); background: var(--well); color: var(--ink2); font-weight: 500;
+  }
+  .seg-btn.active { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent-ink); font-weight: 700; }
+  .drop-zone {
+    border: 1.5px dashed var(--border-strong); border-radius: 13px; padding: 14px;
+    background: var(--card); display: flex; flex-direction: column; gap: 10px;
+    transition: border-color 140ms ease, background 140ms ease;
+  }
+  .drop-zone.drag { border-color: var(--accent); background: var(--accent-soft); }
+  .drop-zone.ready { border-color: var(--ok); }
+  .md-view {
+    background: var(--console); color: var(--ink); border: 1px solid var(--border);
+    border-radius: 11px; padding: 14px 16px; min-height: 170px; max-height: 360px;
+    overflow-y: auto; font-size: 13px; line-height: 1.72; word-break: break-word;
+  }
+  .md-view > :first-child { margin-top: 0; }
+  .md-view > :last-child { margin-bottom: 0; }
+  .md-view h1, .md-view h2, .md-view h3, .md-view h4 { margin: 12px 0 6px; color: var(--ink); font-weight: 700; line-height: 1.35; }
+  .md-view h1 { font-size: 16.5px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+  .md-view h2 { font-size: 15px; }
+  .md-view h3 { font-size: 13.8px; }
+  .md-view p { margin: 6px 0; }
+  .md-view ul, .md-view ol { margin: 6px 0; padding-left: 20px; }
+  .md-view li { margin: 3px 0; }
+  .md-view blockquote {
+    margin: 8px 0; padding: 6px 12px; border-left: 3px solid var(--accent);
+    background: var(--accent-soft); border-radius: 0 8px 8px 0; color: var(--ink2);
+  }
+  .md-view code {
+    font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+    font-size: 11.8px; padding: 1px 5px; border-radius: 5px;
+    background: rgba(79, 70, 229, 0.09); color: var(--accent-ink); border: 1px solid rgba(99, 102, 241, 0.18);
+  }
+  .md-view pre.md-code {
+    margin: 8px 0; padding: 10px 12px; border-radius: 9px; background: rgba(15, 23, 42, 0.055);
+    border: 1px solid var(--border); overflow-x: auto; min-height: 0; max-height: 260px;
+  }
+  .md-view pre.md-code code { background: none; border: none; padding: 0; color: var(--ink); font-size: 11.8px; }
+  .md-view table { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 12px; background: var(--card); border-radius: 8px; overflow: hidden; }
+  .md-view th, .md-view td { border: 1px solid var(--border); padding: 6px 9px; text-align: left; }
+  .md-view th { background: var(--well); font-weight: 700; color: var(--ink); }
+  .md-view hr { border: none; border-top: 1px solid var(--border); margin: 10px 0; }
+  .md-view a { color: var(--accent-ink); text-decoration: underline; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+  .pulse { animation: pulse 1.1s ease-in-out infinite; }
+  @media (max-width: 960px) { .grid-4, .grid-3 { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 680px) { .grid-4, .grid-3, .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-dot">W</span>
+      <div>
+        <h1>All-in-One Workbench</h1>
+        <small>多模型配额 · Token 大屏 · 模型管理与流式测试 · 项目目录配置</small>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <button id="btn-refresh-all" class="btn pri"><span id="rf-ico">↻</span> 一键刷新</button>
+    </div>
+  </div>
+
+  <div class="nav">
+    <button class="tab active" data-tab="quota">配额总览</button>
+    <button class="tab" data-tab="tokens">Token 大屏</button>
+    <button class="tab" data-tab="models">模型管理</button>
+    <button class="tab" data-tab="cli">项目目录配置</button>
+    <button class="tab" data-tab="harness">Harness 规则</button>
+  </div>
+
+  <!-- TAB 1: QUOTA -->
+  <div id="tab-quota" class="panel active">
+    <div class="card" style="margin-bottom:16px;border-color:var(--accent-border)">
+      <div class="row" style="flex-wrap:wrap">
+        <div>
+          <span class="badge b-accent">优先消耗建议</span>
+          <span id="quota-time" class="muted mono" style="margin-left:8px"></span>
+          <div id="priority-banner" style="font-size:16px;font-weight:700;margin-top:6px">正在加载实时配额…</div>
+        </div>
+        <button id="btn-auto-cal-all" class="btn pri">↻ 全部自动校准</button>
+      </div>
+    </div>
+    <div class="grid-4" id="rec-cards"></div>
+    <div class="grid-2" id="quota-cards"></div>
+  </div>
+
+  <!-- TAB 2: TOKEN DASHBOARD -->
+  <div id="tab-tokens" class="panel">
+    <div class="grid-4" id="tok-kpis"></div>
+    <div class="card" style="margin-bottom:16px">
+      <div class="row" style="flex-wrap:wrap;margin-bottom:10px">
+        <div>
+          <h3>多平台每日 Token 消耗趋势</h3>
+          <div id="tok-trend-sub" class="sub mono"></div>
+        </div>
+        <div id="tok-range-btns" style="display:flex;gap:6px"></div>
+      </div>
+      <div id="tok-legend" style="display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px"></div>
+      <div id="tok-chart"></div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3 style="margin-bottom:14px">各平台 Token 分布占比</h3>
+        <div id="tok-donut"></div>
+      </div>
+      <div class="card">
+        <h3 style="margin-bottom:12px">模型消耗排行榜</h3>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>模型</th><th style="text-align:right">调用</th><th style="text-align:right">总 Token</th><th style="text-align:right">命中率</th></tr></thead>
+            <tbody id="tok-models-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: MODEL MANAGEMENT (SWITCH + AUTH/API KEY + WHITELIST & TEST + EXTENSIONS) -->
+  <div id="tab-models" class="panel">
+    <div class="card" style="margin-bottom:16px">
+      <div class="row" style="flex-wrap:wrap;margin-bottom:14px">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h3 style="margin:0">模型管理 · 平台开关、账号鉴权与在线测试</h3>
+            <span id="wl-enabled-badge" class="badge b-ok"></span>
+            <span id="wl-dirty-badge" class="badge b-warn" style="display:none"></span>
+          </div>
+          <div class="sub" style="margin-top:3px">切换引擎自动检测账号/API Key 登录状态；支持一键浏览器登录、API Key 热更新、模型白名单同步与单模型流式测速。</div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="btn-wl-rec" class="btn">仅保留旗舰推荐</button>
+          <button id="btn-wl-all" class="btn">全选</button>
+          <button id="btn-wl-save" class="btn pri">保存并热同步</button>
+        </div>
+      </div>
+      <div id="wl-engines" style="display:flex;gap:6px;flex-wrap:wrap;padding:5px;border-radius:10px;background:var(--well);border:1px solid var(--border);margin-bottom:14px"></div>
+      <div id="wl-master-bar" style="margin-bottom:14px"></div>
+      <div id="wl-auth-box" style="margin-bottom:14px"></div>
+      <div id="wl-filter-bar" style="display:none;align-items:center;gap:8px;margin-bottom:12px">
+        <input type="text" id="wl-model-filter" placeholder="筛选模型名称、ID 或标签…" style="flex:1;padding:6px 11px;font-size:12px" />
+        <span id="wl-filter-count" class="muted mono" style="white-space:nowrap"></span>
+      </div>
+      <div id="wl-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px"></div>
+    </div>
+    <div id="ext-card" class="card" style="border-top:2px solid var(--violet)">
+      <div class="row" style="flex-wrap:wrap;align-items:flex-start;margin-bottom:14px">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h3 id="ext-title" style="margin:0">平台扩展配置</h3>
+            <span class="badge b-violet">只读镜像</span>
+            <span id="ext-counts" style="display:inline-flex;gap:6px"></span>
+          </div>
+          <div class="sub" style="margin-top:3px">实时读取对应平台本机配置文件中的插件、Skill 与 MCP Server 列表（仅作只读展示，零密钥透传）。</div>
+        </div>
+        <div id="ext-paths" style="display:flex;gap:5px;flex-wrap:wrap"></div>
+      </div>
+      <div class="grid-3" id="ext-grid" style="margin-bottom:0"></div>
+    </div>
+  </div>
+
+  <!-- TAB 4: WORKSPACE DIRECTORY MAPPING -->
+  <div id="tab-cli" class="panel">
+    <div class="card">
+      <div class="row" style="flex-wrap:wrap;margin-bottom:12px">
+        <div>
+          <h3>工作目录自动映射矩阵</h3>
+          <div class="sub">精确匹配的工作目录自动选中，无匹配时自动创建同名项目并绑定相同本地目录；各引擎登录状态与 API Key 请前往「模型管理」配置。</div>
+        </div>
+        <button id="btn-auto-align" class="btn">↻ 重新自动对齐全部工作区</button>
+      </div>
+      <div style="overflow-x:auto">
+        <table>
+          <thead id="project-map-thead"><tr><th>DSH Workspace</th><th>Antigravity (CLI)</th><th>Codex (CLI)</th><th>Kiro (CLI)</th></tr></thead>
+          <tbody id="project-map-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 5: MODULAR HARNESS SSOT -->
+  <div id="tab-harness" class="panel">
+    <div class="card" style="margin-bottom:14px;border-top:2px solid var(--rose)">
+      <div class="row" style="flex-wrap:wrap;align-items:flex-start;margin-bottom:10px">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            <h3 style="margin:0">模块化全局规则单一真源 · <code>~/.harness/AGENTS.md</code></h3>
+            <span id="harness-budget-badge" class="badge b-ok"></span>
+            <span id="harness-dirty-badge" class="badge b-warn" style="display:none"></span>
+          </div>
+          <div class="sub" style="margin-top:3px">参考 GitHub agentsmd/agents.md 与渐进式披露最佳实践：5 个跨项目精简模块 + 2 份按需加载规范模板，支持多模块统一保存并全端同步。</div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button id="btn-sync-only" class="btn">校验同步</button>
+          <button id="btn-save-agents" class="btn pri">保存并全端同步</button>
+        </div>
+      </div>
+      <div id="rule-sync-pills" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px"></div>
+      <div id="harness-mod-bar" style="display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:12px;background:var(--well);border:1px solid var(--border);margin-bottom:12px"></div>
+      <div id="harness-active-meta" style="margin-bottom:10px"></div>
+      <textarea id="agents-md-editor" class="mono" spellcheck="false" style="min-height:240px"></textarea>
+      <pre id="agents-md-preview" class="mono" style="display:none;min-height:260px;max-height:420px"></pre>
+    </div>
+    <div class="card">
+      <h3 style="margin-bottom:10px">共享 Skills 资产库</h3>
+      <div class="grid-3" id="skills-grid" style="margin-bottom:0"></div>
+    </div>
+  </div>
+</div>
+<div id="test-drawer-mask" class="slide-mask">
+  <div class="slide-sheet" onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
+    <div style="padding:14px 18px;background:var(--header);border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;gap:10px;flex:none">
+      <div style="min-width:0">
+        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+          <span id="mt-engine-badge" class="badge b-violet"></span>
+          <span id="mt-modality-badge" class="badge b-sky"></span>
+          <strong id="mt-model-name" style="font-size:14.5px"></strong>
+        </div>
+        <div id="mt-model-sub" class="muted mono" style="margin-top:3px"></div>
+      </div>
+      <button class="btn" onclick="closeModelTest()">关闭</button>
+    </div>
+    <div id="mt-vision-mode-bar" class="seg-bar" style="display:none">
+      <span class="muted" style="font-size:11.5px;font-weight:600">测试模式:</span>
+      <button id="btn-mt-mode-chat" class="seg-btn active" onclick="switchMtVisionMode('chat')">💬 文本问答 / 环境自检</button>
+      <button id="btn-mt-mode-vision" class="seg-btn" onclick="switchMtVisionMode('vision')">🖼️ 上传图片识图</button>
+    </div>
+    <div style="flex:1;overflow-y:auto;padding:16px 18px 24px;display:flex;flex-direction:column;gap:14px">
+      <!-- Chat workspace & effort -->
+      <div style="display:grid;grid-template-columns:1fr 148px;gap:10px" id="mt-cfg-grid">
+        <div>
+          <label class="muted" style="display:block;font-weight:600;margin-bottom:4px">测试工作目录 (cwd)</label>
+          <select id="mt-cwd" class="mono" style="width:100%;padding:6px 9px;font-size:12px"></select>
+        </div>
+        <div id="mt-effort-wrap">
+          <label class="muted" style="display:block;font-weight:600;margin-bottom:4px">思考强度</label>
+          <select id="mt-effort" class="mono" style="width:100%;padding:6px 9px;font-size:12px"></select>
+        </div>
+      </div>
+
+      <!-- Image upload box (OCR & Vision) -->
+      <div id="mt-img-box" class="drop-zone" style="display:none">
+        <div class="row" style="flex-wrap:wrap">
+          <div>
+            <strong id="mt-img-title" style="font-size:12.5px">上传识别图片（支持拖拽、点击上传、Cmd+V 粘贴截图）</strong>
+            <div class="muted" style="font-size:11px;margin-top:2px">支持 PNG / JPG / WebP，最大 16MB；也可一键生成内置中文+表格 OCR 验收样图</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <input id="mt-img-input" type="file" accept="image/*" style="display:none" />
+            <button class="btn" style="padding:5px 10px;font-size:11.5px" onclick="$('mt-img-input').click()">上传图片</button>
+            <button class="btn" style="padding:5px 10px;font-size:11.5px;border-color:var(--accent-border);color:var(--accent-ink)" onclick="useMtSampleImage()">生成 OCR 样图</button>
+            <button id="btn-mt-img-clear" class="btn" style="display:none;padding:5px 9px;font-size:11.5px;color:var(--danger)" onclick="clearMtImage()">移除</button>
+          </div>
+        </div>
+        <div id="mt-img-preview" style="display:none;align-items:center;gap:12px;padding:8px;border-radius:10px;background:var(--well);border:1px solid var(--border)">
+          <img id="mt-img-thumb" alt="待识别图片" style="max-height:130px;max-width:210px;border-radius:8px;border:1px solid var(--border);object-fit:contain;background:#fff" />
+          <div style="min-width:0;flex:1">
+            <div id="mt-img-name" style="font-size:12.5px;font-weight:700;word-break:break-all"></div>
+            <div id="mt-img-meta" class="muted mono" style="font-size:11px;margin-top:3px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Image-Gen params -->
+      <div id="mt-imggen-cfg" style="display:none;grid-template-columns:1fr 1fr;gap:10px">
+        <div>
+          <label class="muted" style="display:block;font-weight:600;margin-bottom:4px">生成分辨率</label>
+          <select id="mt-imggen-size" class="mono" style="width:100%;padding:6px 9px;font-size:12px">
+            <option value="1024x1024">1024 × 1024 (方图)</option>
+            <option value="1536x1024">1536 × 1024 (横图 3:2)</option>
+            <option value="1024x1536">1024 × 1536 (竖图 2:3)</option>
+            <option value="512x512">512 × 512 (快速草图)</option>
+          </select>
+        </div>
+        <div>
+          <label class="muted" style="display:block;font-weight:600;margin-bottom:4px">画面品质</label>
+          <select id="mt-imggen-quality" class="mono" style="width:100%;padding:6px 9px;font-size:12px">
+            <option value="standard">Standard (标准)</option>
+            <option value="hd">HD / High (高清)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- TTS params -->
+      <div id="mt-tts-cfg" style="display:none;grid-template-columns:1fr 1fr;gap:10px">
+        <div>
+          <label class="muted" style="display:block;font-weight:600;margin-bottom:4px">音色 (Voice)</label>
+          <select id="mt-tts-voice" class="mono" style="width:100%;padding:6px 9px;font-size:12px"></select>
+        </div>
+        <div>
+          <label class="muted" style="display:block;font-weight:600;margin-bottom:4px">语速: <span id="mt-tts-speed-lbl" class="mono">1.0x</span></label>
+          <input id="mt-tts-speed" type="range" min="0.5" max="2.0" step="0.1" value="1.0" style="width:100%;padding:0" oninput="$('mt-tts-speed-lbl').textContent=Number(this.value).toFixed(1)+'x'" />
+        </div>
+      </div>
+
+      <!-- ASR audio upload -->
+      <div id="mt-asr-box" class="drop-zone" style="display:none">
+        <div class="row" style="flex-wrap:wrap">
+          <div>
+            <strong style="font-size:12.5px">上传语音文件（MP3 / WAV / M4A / FLAC / OGG / WebM）</strong>
+            <div id="mt-asr-file-meta" class="muted mono" style="font-size:11px;margin-top:2px">尚未选择音频文件</div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center">
+            <select id="mt-asr-lang" class="mono" style="padding:5px 8px;font-size:11.5px">
+              <option value="">自动检测语种</option>
+              <option value="zh">中文 (zh)</option>
+              <option value="en">英文 (en)</option>
+              <option value="ja">日语 (ja)</option>
+            </select>
+            <input id="mt-asr-input" type="file" accept="audio/*" style="display:none" />
+            <button class="btn" style="padding:5px 10px;font-size:11.5px" onclick="$('mt-asr-input').click()">选择音频</button>
+            <button id="btn-mt-asr-run" class="btn pri" style="padding:5px 12px;font-size:11.5px" onclick="runMtTest()">▶ 开始转写</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Embedding comparison box -->
+      <div id="mt-emb-box" class="card" style="display:none;padding:13px 14px;flex-direction:column;gap:9px">
+        <strong style="font-size:12.5px">语义相似度与向量维度测试（输入两段文本计算余弦相似度）</strong>
+        <div>
+          <label class="muted" style="display:block;font-size:11.5px;margin-bottom:3px">文本 A</label>
+          <textarea id="mt-emb-a" style="min-height:62px;font-family:inherit">DeepSeek Harness 多模型统一工作台，支持本地 Apple Silicon 算力与配额调度</textarea>
+        </div>
+        <div>
+          <label class="muted" style="display:block;font-size:11.5px;margin-bottom:3px">文本 B</label>
+          <textarea id="mt-emb-b" style="min-height:62px;font-family:inherit">本地 AI 模型管理中心，具备多订阅额度监测与流式性能测试能力</textarea>
+        </div>
+        <div class="row">
+          <span class="muted" style="font-size:11px">将调用本机 /v1/embeddings 实测输出维度、L2 范数与余弦相似度</span>
+          <button id="btn-mt-emb-run" class="btn pri" onclick="runMtTest()">▶ 计算向量与相似度</button>
+        </div>
+      </div>
+
+      <!-- Prompt & template card (Chat / OCR / Vision / Image-Gen / TTS) -->
+      <div id="mt-prompt-card" class="card" style="padding:13px 14px;display:flex;flex-direction:column;gap:9px">
+        <div class="row">
+          <strong id="mt-tpl-heading" style="font-size:12px">快捷测试话术模板</strong>
+          <span class="muted" style="font-size:11px">点击一键填充，也可自由编辑</span>
+        </div>
+        <div id="mt-tpls" style="display:flex;gap:6px;flex-wrap:wrap"></div>
+        <textarea id="mt-prompt" style="min-height:92px;font-family:inherit;line-height:1.55"></textarea>
+        <div class="row">
+          <div style="display:flex;gap:6px">
+            <button id="btn-mt-copy" class="btn" style="display:none;padding:5px 10px;font-size:11.5px">复制原文</button>
+            <button id="btn-mt-clear" class="btn" style="display:none;padding:5px 10px;font-size:11.5px">清空结果</button>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button id="btn-mt-stop" class="btn" style="display:none;border-color:rgba(225,29,72,0.45);background:var(--danger-soft);color:var(--danger);font-weight:700">■ 停止生成</button>
+            <button id="btn-mt-run" class="btn pri" onclick="runMtTest()">▶ 发送测试</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Collapsible reasoning trace -->
+      <div id="mt-reasoning-wrap" class="well" style="display:none;margin:0">
+        <div class="row" style="cursor:pointer" onclick="const el=$('mt-reasoning-pre');el.style.display=el.style.display==='none'?'block':'none'">
+          <strong id="mt-reasoning-lbl" style="font-size:11.5px;color:var(--violet)">思考过程</strong>
+          <span class="muted" style="font-size:11px">展开/收起 ▾</span>
+        </div>
+        <pre id="mt-reasoning-pre" class="mono" style="display:none;min-height:60px;max-height:160px;font-size:11.5px"></pre>
+      </div>
+
+      <!-- Output Card: Rich Markdown View + Raw Toggle + Live tok/s Speedometer -->
+      <div id="mt-result-card" class="card" style="padding:14px 15px;display:flex;flex-direction:column;gap:10px;flex:1">
+        <div class="row" style="flex-wrap:wrap">
+          <strong id="mt-result-title" style="font-size:12.5px">模型测试回答</strong>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button id="btn-mt-md-toggle" class="btn" style="padding:3px 9px;font-size:11px" onclick="toggleMtRenderMode()">查看原始文本</button>
+            <span id="mt-status-badge" class="badge b-muted">就绪</span>
+          </div>
+        </div>
+        <div id="mt-output-md" class="md-view"><span class="muted">点击发送按钮验证该模型的真实版本、工作目录、识图能力与流式输出速率。</span></div>
+        <pre id="mt-output-raw" class="mono" style="display:none;min-height:170px;max-height:360px;line-height:1.65"></pre>
+        <div id="mt-imggen-out" style="display:none;flex-direction:column;gap:10px"></div>
+        <div id="mt-tts-out" style="display:none;flex-direction:column;gap:10px"></div>
+        <div id="mt-emb-out" style="display:none;flex-direction:column;gap:10px"></div>
+        <div id="mt-speed-bar" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;padding:10px 13px;border-radius:11px;background:var(--well);border:1px solid var(--border)">
+          <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
+            <div style="display:inline-flex;align-items:baseline;gap:5px">
+              <span id="mt-speed-lbl" class="muted" style="font-weight:600">实时速率</span>
+              <strong id="mt-speed-val" class="mono" style="font-size:19px;color:var(--accent-ink)">0.0</strong>
+              <span id="mt-speed-unit" class="mono" style="font-size:11.5px;font-weight:600;color:var(--accent-ink)">tok/s</span>
+            </div>
+            <div id="mt-speed-meta" class="mono sub" style="display:flex;gap:10px;flex-wrap:wrap">
+              <span>输出 0 tok</span><span>耗时 0.00s</span>
+            </div>
+          </div>
+          <div id="mt-sparkline"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg) { const el = $('toast'); el.textContent = msg; el.classList.add('show'); setTimeout(() => el.classList.remove('show'), 2600); }
+function fmtTok(n) { const v = Number(n)||0; if (v>=1e9) return (v/1e9).toFixed(2)+'B'; if (v>=1e6) return (v/1e6).toFixed(2)+'M'; if (v>=1e3) return (v/1e3).toFixed(1)+'K'; return String(Math.round(v)); }
+function ringSvg(pct, isLocal, size = 24) {
+  const val = pct == null ? 0 : Math.max(0, Math.min(100, Number(pct)));
+  const r = (size - 2.6) / 2, c = 2 * Math.PI * r, off = c * (1 - val / 100);
+  const col = isLocal ? '#0ea5e9' : val >= 45 ? '#10b981' : val >= 18 ? '#f59e0b' : '#f43f5e';
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="transform:rotate(-90deg);flex:none">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="var(--ring-track)" stroke-width="2.6"></circle>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${col}" stroke-width="2.6" stroke-dasharray="${c.toFixed(2)}" stroke-dashoffset="${off.toFixed(2)}" stroke-linecap="round"></circle>
+  </svg>`;
+}
+
+let stateMap = null, stateWl = null, stateExt = null, stateAuthMap = {}, wlDraft = {}, wlEnabledDraft = {}, wlBaseModels = {}, wlBaseEnabled = {}, wlActiveEngine = 'deepseek-apikey', wlApiFormOpen = false, wlApiShowPlain = false, pendingBrowserAuthKey = null, tokDays = 14;
+const MT_TEMPLATES = {
+  chat: [
+    { id: 'env-self-check', label: '版本 + 工作目录自检', prompt: '请用简洁的 Markdown 结构化列表如实回答以下自检项：\n1) 你当前实际运行的模型名称与版本；\n2) 你当前所在的工作目录绝对路径（cwd）以及该目录下的前 5 个文件或文件夹；\n3) 用一句话说明你最擅长承担的任务类型。' },
+    { id: 'repo-overview', label: '工作区目录速览', prompt: '请查看当前工作目录结构，用 Markdown 列表从 3 个要点简述该项目的主要目录用途与核心入口文件（只读，无需修改任何文件）。' },
+    { id: 'reasoning-check', label: '推理与边界校验', prompt: '请用 Markdown 简短回答：如果一个异步任务队列允许最多 3 个并发 Worker，如何保证同一个 sessionId 的写操作严格有序且不死锁？给出 3 条最关键的工程要点。' },
+    { id: 'speed-bench', label: '流式吞吐测速', prompt: '请按 1 到 6 点（使用 Markdown 列表与加粗关键词），每点约 30 字，简明总结多模型 AI 工作台如何平衡推理质量、缓存命中率与本地零成本算力。' },
+  ],
+  ocr: [
+    { id: 'ocr-full', label: '全文精准识别', prompt: '请精准识别并按原始段落顺序完整提取图片中的所有文字内容（保持中英文、数字与标点准确）。' },
+    { id: 'ocr-table', label: '表格转 Markdown', prompt: '请识别图片中的表格与列表信息，整理输出为规范的 Markdown 表格。' },
+    { id: 'ocr-layout', label: '版面结构化解析', prompt: '请按标题、正文、字段项的结构，用清晰的 Markdown 层次还原图片中的全部信息。' },
+    { id: 'ocr-kv', label: '关键字段抽取', prompt: '请提取图片中的核心关键字段（如名称、编号、日期、金额、状态或报错信息），以 Markdown 键值对列表输出。' },
+  ],
+  vision: [
+    { id: 'vis-desc', label: '详细画面解读', prompt: '请用结构化 Markdown 详细描述这张图片的核心内容、布局结构与关键视觉细节。' },
+    { id: 'vis-ui', label: 'UI 截图诊断', prompt: '请分析这张软件/网页界面截图：1) 指出界面中展示的核心状态或报错信息；2) 给出 3 条可落地的排错或 UI 优化建议。' },
+    { id: 'vis-chart', label: '图表数据转表格', prompt: '请解读图片中的图表、指标或流程结构，并将关键数据整理为 Markdown 表格与 2 条结论。' },
+    { id: 'vis-ocr', label: '图中文字提取', prompt: '请完整提取图片中所有清晰可见的中英文文字内容。' },
+  ],
+  'image-gen': [
+    { id: 'img-info', label: '极简科技架构图', prompt: 'A clean minimalist Apple-style frosted glass infographic of an AI multi-model studio desk, soft alpine porcelain white and indigo accents, studio lighting, ultra crisp vector aesthetic' },
+    { id: 'img-photo', label: '建筑光影摄影', prompt: 'Architectural photography of a sunlit minimalist Kyoto timber and glass library overlooking misty pine mountains at dawn, soft natural daylight, 35mm film grain' },
+    { id: 'img-icon', label: '扁平应用图标', prompt: 'A sleek macOS app icon design featuring a translucent indigo crystal prism refracting sky blue light on a frosted white rounded square, minimal modern UI' },
+  ],
+  tts: [
+    { id: 'tts-zh', label: '中文自然播报', prompt: '你好，欢迎使用 All-in-One 多模型工作台。现在正在进行本地语音合成效果测试，请留意语调连贯度与停顿节奏。' },
+    { id: 'tts-mix', label: '中英混排播报', prompt: 'DeepSeek Harness 已成功接入 oMLX Apple Silicon 本地算力，当前 GLM-OCR 识别吞吐超过 65 tokens per second，全程零云端隐私泄露。' },
+    { id: 'tts-num', label: '数字与时间播报', prompt: '今日累计处理 128.5 万 Tokens，缓存命中率达到 94.2%，下次订阅配额将于 2026 年 12 月 1 日 09:00 自动重置。' },
+  ],
+};
+function inferModelModalityUi(model, engineKey = '') {
+  if (model?.testKind && model?.modalityLabel) return { testKind: model.testKind, modalityLabel: model.modalityLabel };
+  const hay = `${model?.id || ''} ${model?.name || ''} ${model?.description || ''}`.toLowerCase();
+  const mType = String(model?.modelType || model?.model_type || '').toLowerCase();
+  if (mType === 'embedding' || /embed|bge-|e5-|gte-|nomic-embed/.test(hay)) return { testKind: 'embedding', modalityLabel: '向量 Embedding' };
+  if (mType === 'tts' || mType === 'audio-tts' || mType === 'speech' || /\btts\b|kokoro|cosyvoice|chattts|f5-tts|orpheus|parler|fish-speech/.test(hay)) return { testKind: 'tts', modalityLabel: '语音合成 TTS' };
+  if (mType === 'asr' || mType === 'stt' || mType === 'whisper' || mType === 'transcription' || /whisper|\basr\b|\bstt\b|sensevoice|paraformer|funasr|parakeet/.test(hay)) return { testKind: 'asr', modalityLabel: '语音识别 ASR' };
+  if (mType === 'image' || mType === 'image-gen' || mType === 'diffusion' || /gpt-image|imagen|flux|sdxl|sd3|stable-diffusion|dall-e|qwen-image|z-image|text-to-image/.test(hay)) return { testKind: 'image-gen', modalityLabel: '生图模型' };
+  if (/\bocr\b|paddleocr|glm-ocr|got-ocr|dots-ocr|deepseek-ocr/.test(hay)) return { testKind: 'ocr', modalityLabel: 'OCR 识图' };
+  if (mType === 'vlm' || /\bvl\b|vision|glm-5v|deepseek-flash|gemini-|claude-|gpt-5|gpt-6|qwen3\.8|inkling/.test(hay) || ['antigravity', 'codex', 'claude'].includes(String(engineKey).toLowerCase())) return { testKind: 'vision', modalityLabel: '问答 · 识图' };
+  return { testKind: 'chat', modalityLabel: '问答 · 推理' };
+}
+function modalityBadgeClass(kind) {
+  return kind === 'ocr' ? 'b-sky' : kind === 'vision' ? 'b-violet' : kind === 'image-gen' ? 'b-danger' : (kind === 'tts' || kind === 'asr') ? 'b-warn' : kind === 'embedding' ? 'b-ok' : 'b-muted';
+}
+function modalityBtnText(kind) {
+  return kind === 'ocr' ? '识图测试' : kind === 'image-gen' ? '生图测试' : kind === 'tts' ? '合成测试' : kind === 'asr' ? '转写测试' : kind === 'embedding' ? '向量测试' : '测试';
+}
+function renderInlineMdHtml(raw) {
+  const s = esc(raw);
+  const codeSlots = [];
+  let out = s.replace(/`([^`]+)`/g, (_, code) => { codeSlots.push(`<code>${code}</code>`); return `\x00C${codeSlots.length - 1}\x00`; });
+  out = out.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  out = out.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+  out = out.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+  out = out.replace(/(^|[\s(（])\*([^*\n]+)\*(?=[\s.,!?;:）)]|$)/g, '$1<em>$2</em>');
+  return out.replace(/\x00C(\d+)\x00/g, (_, idx) => codeSlots[Number(idx)] || '');
+}
+function renderMarkdownHtml(text) {
+  const src = String(text || '').replace(/\r\n?/g, '\n');
+  if (!src.trim()) return '';
+  const lines = src.split('\n');
+  const html = [];
+  let i = 0;
+  const isTableSep = (l) => /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(l || '');
+  const splitRow = (l) => l.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
+  while (i < lines.length) {
+    const line = lines[i];
+    if (!line.trim()) { i++; continue; }
+    const fence = line.match(/^```([a-zA-Z0-9_+-]*)\s*$/);
+    if (fence) {
+      const lang = fence[1] || '';
+      const codeLines = [];
+      i++;
+      while (i < lines.length && !/^```\s*$/.test(lines[i])) { codeLines.push(lines[i]); i++; }
+      if (i < lines.length) i++;
+      html.push(`<pre class="md-code">${lang ? `<div class="muted mono" style="font-size:10px;margin-bottom:4px">${esc(lang)}</div>` : ''}<code>${esc(codeLines.join('\n'))}</code></pre>`);
+      continue;
+    }
+    const hm = line.match(/^(#{1,4})\s+(.+)$/);
+    if (hm) { const lvl = hm[1].length; html.push(`<h${lvl}>${renderInlineMdHtml(hm[2])}</h${lvl}>`); i++; continue; }
+    if (/^\s*(?:---+|\*\*\*+|___+)\s*$/.test(line)) { html.push('<hr />'); i++; continue; }
+    if (line.includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+      const heads = splitRow(line);
+      i += 2;
+      const rows = [];
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim()) { rows.push(splitRow(lines[i])); i++; }
+      html.push(`<table><thead><tr>${heads.map((h) => `<th>${renderInlineMdHtml(h)}</th>`).join('')}</tr></thead><tbody>${rows.map((r) => `<tr>${heads.map((_, ci) => `<td>${renderInlineMdHtml(r[ci] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`);
+      continue;
+    }
+    if (/^\s*>\s?/.test(line)) {
+      const bq = [];
+      while (i < lines.length && /^\s*>\s?/.test(lines[i])) { bq.push(renderInlineMdHtml(lines[i].replace(/^\s*>\s?/, ''))); i++; }
+      html.push(`<blockquote>${bq.join('<br />')}</blockquote>`);
+      continue;
+    }
+    if (/^\s*[-*+]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) { items.push(`<li>${renderInlineMdHtml(lines[i].replace(/^\s*[-*+]\s+/, ''))}</li>`); i++; }
+      html.push(`<ul>${items.join('')}</ul>`);
+      continue;
+    }
+    if (/^\s*\d+[.)]\s+/.test(line)) {
+      const items = [];
+      while (i < lines.length && /^\s*\d+[.)]\s+/.test(lines[i])) { items.push(`<li>${renderInlineMdHtml(lines[i].replace(/^\s*\d+[.)]\s+/, ''))}</li>`); i++; }
+      html.push(`<ol>${items.join('')}</ol>`);
+      continue;
+    }
+    const para = [];
+    while (i < lines.length && lines[i].trim() && !/^```|^#{1,4}\s|^\s*>\s?|^\s*[-*+]\s+|^\s*\d+[.)]\s+|^\s*(?:---+|\*\*\*+|___+)\s*$/.test(lines[i])) {
+      if (lines[i].includes('|') && i + 1 < lines.length && isTableSep(lines[i + 1])) break;
+      para.push(renderInlineMdHtml(lines[i]));
+      i++;
+    }
+    html.push(`<p>${para.join('<br />')}</p>`);
+  }
+  return html.join('');
+}
+function makeSampleOcrImageDataUrl() {
+  const cv = document.createElement('canvas'); cv.width = 760; cv.height = 420;
+  const c = cv.getContext('2d');
+  c.fillStyle = '#f8fafc'; c.fillRect(0, 0, 760, 420);
+  c.fillStyle = '#4f46e5'; c.fillRect(0, 0, 760, 62);
+  c.fillStyle = '#fff'; c.font = 'bold 24px -apple-system,"PingFang SC",sans-serif';
+  c.fillText('All-in-One Workbench · OCR 识图测试样图', 28, 40);
+  c.fillStyle = '#0f172a'; c.font = 'bold 18px -apple-system,"PingFang SC",sans-serif';
+  c.fillText('设备与模型验收清单（2026-11-30）', 28, 104);
+  c.fillStyle = '#334155'; c.font = '15px ui-monospace,Menlo,"PingFang SC",monospace';
+  c.fillText('单号: AOW-20261130-088   状态: PASSED   环境: macOS Apple Silicon', 28, 136);
+  c.strokeStyle = '#cbd5e1'; c.lineWidth = 1.5; c.strokeRect(28, 160, 704, 178);
+  c.fillStyle = '#e2e8f0'; c.fillRect(28, 160, 704, 38);
+  c.fillStyle = '#0f172a'; c.font = 'bold 15px -apple-system,"PingFang SC",sans-serif';
+  c.fillText('模型名称', 44, 185); c.fillText('能力类型', 290, 185); c.fillText('吞吐速率', 470, 185); c.fillText('验收结论', 610, 185);
+  [['GLM-OCR-bf16','OCR 识图','65.9 tok/s','通过 ✓'],['Qwen3.8-27B-oQ6','问答 · 识图','13.6 tok/s','通过 ✓'],['Qwen3-Embedding-8B','向量 4096-D','153.1 tok/s','通过 ✓']].forEach((r, idx) => {
+    const y = 230 + idx * 44;
+    c.beginPath(); c.moveTo(28, y - 28); c.lineTo(732, y - 28); c.stroke();
+    c.fillStyle = '#1e293b'; c.font = '15px ui-monospace,Menlo,"PingFang SC",monospace';
+    c.fillText(r[0], 44, y); c.fillText(r[1], 290, y); c.fillText(r[2], 470, y);
+    c.fillStyle = '#059669'; c.fillText(r[3], 610, y);
+  });
+  c.fillStyle = '#64748b'; c.font = '14px -apple-system,"PingFang SC",sans-serif';
+  c.fillText('备注：本图由客户端 Canvas 离线生成，验证 OCR 中文、数字与 Markdown 表格还原能力。', 28, 378);
+  return { dataUrl: cv.toDataURL('image/png'), name: 'workbench-ocr-sample.png', width: 760, height: 420 };
+}
+let mtTarget = null, mtBaseKind = 'chat', mtActiveMode = 'chat', mtAbort = null, mtActiveTpl = 'env-self-check', mtSpeedSamples = [], mtRenderMode = 'markdown', mtRawOutput = '', mtImage = null, mtAudio = null;
+function setsEq(a, b) {
+  const sa = new Set((a||[]).map(String)), sb = new Set((b||[]).map(String));
+  if (sa.size !== sb.size) return false;
+  for (const v of sa) if (!sb.has(v)) return false;
+  return true;
+}
+function getDirtyEngineSet() {
+  const dirty = new Set();
+  for (const k of Object.keys(stateWl?.engines || {})) {
+    const baseM = wlBaseModels[k] || [], curM = wlDraft[k] || baseM;
+    const baseE = wlBaseEnabled[k] !== false, curE = wlEnabledDraft[k] !== false;
+    if (!setsEq(curM, baseM) || curE !== baseE) dirty.add(k);
+  }
+  return dirty;
+}
+
+document.querySelectorAll('.tab').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach((p) => p.classList.remove('active'));
+    btn.classList.add('active');
+    $('tab-' + btn.dataset.tab).classList.add('active');
+    if (btn.dataset.tab === 'tokens') loadTokens(tokDays);
+    if (btn.dataset.tab === 'models') loadWhitelist(false);
+    if (btn.dataset.tab === 'cli') loadCliAndMap();
+    if (btn.dataset.tab === 'harness') loadHarness();
+  });
+});
+
+window.addEventListener('focus', () => {
+  if (pendingBrowserAuthKey) {
+    const k = pendingBrowserAuthKey;
+    pendingBrowserAuthKey = null;
+    checkSingleEngineAuth(k, true);
+  }
+});
+
+function renderQuota(data) {
+  const liveN = (data.items || []).filter((i) => i.autoFetched).length;
+  $('quota-time').textContent = `自动同步 ${liveN}/${(data.items||[]).length} · ${new Date(data.updatedAt).toLocaleTimeString()}`;
+  const top = data.topPriorityBurn;
+  $('priority-banner').textContent = top ? `${top.name} — 剩余 ${top.remainingPercent}%（紧迫度 ${top.urgency ?? '-'} · ${top.resetText || top.statusLabel}）` : '多平台订阅配额已同步';
+  $('rec-cards').innerHTML = (data.recommendations || []).map((r) => `<div class="card" style="padding:14px 16px"><div style="font-size:11.5px;font-weight:600;color:var(--accent-ink)">${esc(r.workflow)}</div><div style="font-size:13.5px;font-weight:700;margin:5px 0 3px">${esc(r.primary)}</div><div class="sub">${esc(r.reason)}</div></div>`).join('');
+  $('quota-cards').innerHTML = (data.items || []).map((it) => {
+    const wins = Array.isArray(it.windows) && it.windows.length ? it.windows : [];
+    const tone = it.status === 'local_free' ? 'b-sky' : (it.status === 'priority_burn' || it.status === 'healthy') ? 'b-ok' : it.status === 'conserve' ? 'b-warn' : (it.status === 'exhausted' || it.status === 'offline') ? 'b-danger' : 'b-muted';
+    const winHtml = wins.map((w) => `<div class="row"><div><div style="font-size:12.5px;font-weight:600">${esc(w.label)}</div>${w.resetText ? `<div class="muted mono">${esc(w.resetText)}</div>` : ''}</div><div style="display:inline-flex;align-items:center;gap:8px"><span class="mono" style="font-weight:700">${it.id === 'omlx' ? (w.remainingPercent > 0 ? 'Unlimited' : 'Offline') : `${w.remainingPercent ?? '?'}% left`}</span>${ringSvg(w.remainingPercent, it.id === 'omlx')}</div></div>`).join('');
+    return `<div class="card">
+      <div class="row" style="align-items:flex-start">
+        <div><h3>${esc(it.name)}</h3><div class="muted">${esc(it.billingCycle)} · ${esc((it.strengths||[]).slice(0,2).join(' / '))}</div></div>
+        <div style="display:flex;gap:6px;align-items:center"><span class="badge ${it.autoFetched ? 'b-ok' : 'b-muted'}">${it.autoFetched ? '自动同步' : '无公开接口'}</span><button class="btn" style="padding:4px 9px;font-size:11px" onclick="autoCal('${esc(it.id)}')">↻ 自动校准</button></div>
+      </div>
+      <div class="well">${winHtml}</div>
+      <div class="row"><span class="badge ${tone}">${esc(it.statusLabel)}</span>${it.urgency != null && it.id !== 'omlx' ? `<span class="muted mono">紧迫度 ${it.urgency}</span>` : ''}</div>
+    </div>`;
+  }).join('');
+}
+
+window.autoCal = async (id) => {
+  const d = await (await fetch('/api/quota/auto-calibrate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id }) })).json();
+  if (d.ok) { toast(d.message || '自动校准完成'); if (d.snapshot) renderQuota(d.snapshot); }
+};
+$('btn-auto-cal-all').addEventListener('click', () => window.autoCal('all'));
+
+// Token Analytics Dashboard
+function renderTokens(data) {
+  const s = data.summary || {}, byP = data.byPlatform || [], trend = data.dailyTrend || [], topM = data.topModels || [], srcs = data.sources || {};
+  $('tok-kpis').innerHTML = `
+    <div class="card" style="border-top:2px solid var(--accent)"><div style="font-size:11.5px;font-weight:600;color:var(--accent-ink)">全平台累计 Token 总量</div><div class="kpi mono">${fmtTok(s.totalTokens)}</div><div class="sub mono">输入 ${fmtTok(s.totalInput)} · 缓存 ${fmtTok(s.totalCacheRead)} · 输出 ${fmtTok(s.totalOutput)}</div></div>
+    <div class="card row" style="border-top:2px solid var(--ok)"><div><div style="font-size:11.5px;font-weight:600;color:var(--ok)">全平台缓存命中率</div><div class="kpi mono" style="color:var(--ok)">${s.overallCacheHitRate ?? 0}%</div><div class="sub mono">累计 ${(s.totalCalls||0).toLocaleString()} 次调用</div></div>${ringSvg(s.overallCacheHitRate ?? 0, false, 46)}</div>
+    <div class="card" style="border-top:2px solid var(--violet)"><div style="font-size:11.5px;font-weight:600;color:var(--violet)">最近活跃日 (${esc(s.latestActiveDate)})</div><div class="kpi mono">${fmtTok(s.latestDayTokens)}</div><div class="sub mono">当日 ${s.latestDayCalls||0} 次调用 · ${byP.length} 平台</div></div>
+    <div class="card" style="border-top:2px solid var(--sky)"><div style="font-size:11.5px;font-weight:600;color:var(--sky)">本地免费算力 · DSH 实付</div><div class="kpi mono" style="color:var(--sky)">${fmtTok(s.localFreeTokens)}</div><div class="sub mono">oMLX ${s.omlxAvgTps||0} tok/s · DSH ¥${(s.totalCostCny||0).toFixed(2)}</div></div>`;
+
+  $('tok-range-btns').innerHTML = [7, 14, 30, 0].map((d) => `<button class="btn ${tokDays===d?'pri':''}" style="padding:4px 10px;font-size:11.5px" onclick="loadTokens(${d})">${d===0?'全部':d+'天'}</button>`).join('');
+  $('tok-legend').innerHTML = byP.map((p) => `<span style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--ink2)"><i style="width:9px;height:9px;border-radius:3px;background:${p.color};display:inline-block"></i>${esc(p.name)}</span>`).join('');
+  const lastD = trend[trend.length - 1];
+  const srcParts = [];
+  if (srcs.antigravityTranscripts > 0) srcParts.push(`Antigravity ${srcs.antigravityTranscripts} 会话`);
+  if (srcs.codexSessions > 0) srcParts.push(`Codex ${srcs.codexSessions} 会话`);
+  $('tok-trend-sub').textContent = lastD
+    ? `最新日 ${lastD.date} · 合计 ${fmtTok(lastD.totalTokens)} tok (${lastD.calls} calls)${srcParts.length ? ' · ' + srcParts.join(' · ') : ''}`
+    : '暂无趋势数据';
+
+  const W = 760, H = 205, pL = 52, pR = 16, pT = 14, pB = 26, pW = W - pL - pR, pH = H - pT - pB;
+  const maxV = Math.max(1, ...trend.map((d) => d.totalTokens));
+  const step = trend.length ? pW / trend.length : pW, bw = Math.max(8, Math.min(28, step * 0.6));
+  const colorMap = Object.fromEntries(byP.map((p) => [p.id, p.color]));
+  const order = ['deepseek', 'antigravity', 'codex', 'kiro', 'omlx', 'other'];
+  const grid = [0, 0.25, 0.5, 0.75, 1].map((r, i) => {
+    const y = pT + pH * (1 - r);
+    return `<line x1="${pL}" y1="${y}" x2="${W-pR}" y2="${y}" stroke="var(--grid-line)" ${i>0?'stroke-dasharray="3 4"':''}/><text x="${pL-8}" y="${y+4}" text-anchor="end" fill="var(--muted)" font-size="10" font-family="ui-monospace,Menlo,monospace">${fmtTok(maxV*r)}</text>`;
+  }).join('');
+  const bars = trend.map((d, i) => {
+    const x = pL + i * step + (step - bw) / 2;
+    let y = pT + pH;
+    const rects = order.map((pid) => {
+      const v = d.byPlatform?.[pid] || 0;
+      if (!v) return '';
+      const bh = Math.max(2, (v / maxV) * pH);
+      y -= bh;
+      return `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${colorMap[pid]||'#6366f1'}" opacity="0.92"><title>${d.date} · ${pid}: ${fmtTok(v)}</title></rect>`;
+    }).join('');
+    const showL = trend.length <= 14 || i % Math.ceil(trend.length / 10) === 0 || i === trend.length - 1;
+    const lbl = showL ? `<text x="${(x+bw/2).toFixed(1)}" y="${H-7}" text-anchor="middle" fill="var(--muted)" font-size="10" font-family="ui-monospace,Menlo,monospace">${d.date.slice(5)}</text>` : '';
+    return rects + lbl;
+  }).join('');
+  $('tok-chart').innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block">${grid}${bars}</svg>`;
+
+  const r = 54, c = 2 * Math.PI * r;
+  let off = 0;
+  const segs = byP.map((p) => { const len = (p.sharePercent/100)*c; const sHtml = `<circle cx="68" cy="68" r="${r}" fill="none" stroke="${p.color}" stroke-width="14" stroke-dasharray="${Math.max(0,len-1.5).toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"></circle>`; off += len; return sHtml; }).join('');
+  const rows = byP.map((p) => `<div style="margin-bottom:10px"><div class="row" style="font-size:12.5px"><span style="font-weight:600"><i style="display:inline-block;width:9px;height:9px;border-radius:999px;background:${p.color};margin-right:6px"></i>${esc(p.name)}</span><span class="mono" style="font-weight:600">${fmtTok(p.totalTokens)} (${p.sharePercent}%)</span></div><div style="height:5px;border-radius:999px;background:var(--ring-track);margin:4px 0"><div style="width:${Math.max(2,p.sharePercent)}%;height:100%;background:${p.color};border-radius:999px"></div></div><div class="row muted mono"><span>${p.calls.toLocaleString()} calls · 命中 ${p.cacheHitRate}%</span><span>${p.costCny>0?'¥'+p.costCny.toFixed(2):(p.id==='omlx'?'本地免费':'订阅包含')}</span></div></div>`).join('');
+  $('tok-donut').innerHTML = `<div style="display:flex;align-items:center;gap:20px;flex-wrap:wrap"><div style="position:relative;width:136px;height:136px;flex:none"><svg width="136" height="136" viewBox="0 0 136 136" style="transform:rotate(-90deg)"><circle cx="68" cy="68" r="${r}" fill="none" stroke="var(--ring-track)" stroke-width="14"></circle>${segs}</svg><div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center"><strong class="mono" style="font-size:16px">${fmtTok(s.totalTokens)}</strong><span class="muted" style="font-size:10px">TOTAL</span></div></div><div style="flex:1;min-width:210px">${rows}</div></div>`;
+  $('tok-models-tbody').innerHTML = topM.slice(0, 10).map((m) => `<tr><td><strong>${esc(m.model)}</strong><div style="font-size:10.5px;color:${m.platformColor};font-weight:600">${esc(m.platformName)}</div></td><td class="mono" style="text-align:right">${m.calls.toLocaleString()}</td><td class="mono" style="text-align:right;font-weight:700">${fmtTok(m.totalTokens)}</td><td class="mono" style="text-align:right;color:${m.cacheHitRate>=50?'var(--ok)':'var(--muted)'}">${m.cacheHitRate}%</td></tr>`).join('');
+}
+
+window.loadTokens = async (d) => { tokDays = d; renderTokens(await (await fetch('/api/token-analytics?days=' + d)).json()); };
+
+// Model Management + All-10-Engine Auth & API Key + Slide-Over Model Test
+function applySyncFromWhitelist(d, preserveDraft = false) {
+  if (d.quota) renderQuota(d.quota);
+  if (d.tokenAnalytics) renderTokens(d.tokenAnalytics);
+  if (d.cliAuth?.items) { for (const it of d.cliAuth.items) stateAuthMap[it.cliKey] = it; }
+  if (stateMap) renderProjectMapOnly(stateMap);
+  if (d.modelWhitelist) {
+    stateWl = d.modelWhitelist;
+    for (const k of Object.keys(stateWl.engines || {})) {
+      const allIds = (stateWl.engines[k].models || []).map((m) => String(m.id));
+      const saved = Array.isArray(stateWl.enabledByEngine?.[k]) ? stateWl.enabledByEngine[k].map(String) : allIds;
+      wlBaseEnabled[k] = stateWl.enabledEngines?.[k] !== false;
+      if (!preserveDraft) {
+        wlBaseModels[k] = saved;
+        wlDraft[k] = [...saved];
+        wlEnabledDraft[k] = wlBaseEnabled[k];
+      }
+    }
+  }
+}
+
+function authTypeLabel(t) {
+  if (t === 'api-key') return 'API Key 鉴权';
+  if (t === 'local-api-key') return '本机服务 · 可选 API Key';
+  if (t === 'oauth-or-apikey') return '浏览器 OAuth / API Key 双支持';
+  return '官方浏览器 OAuth';
+}
+
+function renderEngineAuthBox() {
+  const a = stateAuthMap[wlActiveEngine];
+  const isOk = Boolean(a?.loggedIn);
+  const statusText = !a ? '检测中…' : isOk ? (wlActiveEngine === 'omlx' ? '本机在线' : a.authType === 'api-key' ? '已配置 API Key' : '已官方登录') : (wlActiveEngine === 'omlx' ? '本机离线' : a.authType === 'api-key' ? '未配置 API Key' : '未登录');
+  const statusTone = !a ? 'b-muted' : isOk ? 'b-ok' : 'b-warn';
+  const formHtml = (a?.supportsApiKey && wlApiFormOpen) ? `<div style="margin-top:10px;padding:11px 13px;border-radius:10px;background:var(--card);border:1px solid var(--accent-border);display:flex;flex-direction:column;gap:8px">
+    <div class="row" style="flex-wrap:wrap">
+      <div style="font-size:12px;font-weight:700">${esc(a.apiKeyLabel||'API Key')} · <span class="muted mono" style="font-weight:500">${esc(a.apiKeyTargetPath||'')}</span></div>
+      ${a.apiKeyHelpUrl ? `<a href="${esc(a.apiKeyHelpUrl)}" target="_blank" rel="noopener" style="font-size:11.5px;color:var(--accent-ink);font-weight:600;text-decoration:none">前往官方控制台获取 Key ↗</a>` : ''}
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+      ${a.supportsProviderSelect && Array.isArray(a.apiKeyProviders) ? `<select id="wl-api-provider" style="width:130px;padding:6px 8px;font-size:12px">${a.apiKeyProviders.map((p)=>`<option value="${esc(p.id)}">${esc(p.label)}</option>`).join('')}</select>` : ''}
+      <input id="wl-api-input" type="${wlApiShowPlain?'text':'password'}" class="mono" autocomplete="off" placeholder="${esc(a.apiKeyPlaceholder||'输入新的 API Key…')}" style="flex:1;min-width:220px;padding:6px 10px;font-size:12px" />
+      <button class="btn" style="padding:6px 9px;font-size:11.5px" onclick="wlApiShowPlain=!wlApiShowPlain;renderEngineAuthBox()">${wlApiShowPlain?'隐藏':'显示'}</button>
+    </div>
+    ${a.supportsBaseUrl ? `<input id="wl-api-base" type="text" class="mono" value="${esc(a.baseUrl||'')}" placeholder="${esc(a.baseUrlPlaceholder||'可选 Base URL')}" style="width:100%;padding:6px 10px;font-size:12px" />` : ''}
+    <div class="row" style="flex-wrap:wrap">
+      <span class="muted" style="font-size:11px">仅写入对应工具本机官方配置文件（权限 0600），界面与日志永不明文回显。</span>
+      <div style="display:flex;gap:6px">
+        ${a.maskedApiKey ? `<button class="btn" style="color:var(--danger);padding:5px 10px;font-size:11.5px" onclick="saveApiKey(true)">清除 Key</button>` : ''}
+        <button class="btn pri" style="padding:5px 13px;font-size:11.5px" onclick="saveApiKey(false)">保存 API Key</button>
+      </div>
+    </div>
+  </div>` : '';
+
+  $('wl-auth-box').innerHTML = `<div style="padding:12px 15px;border-radius:12px;background:var(--well);border:1px solid ${isOk?'rgba(2,132,199,0.28)':'rgba(217,119,6,0.45)'}">
+    <div class="row" style="flex-wrap:wrap;align-items:center">
+      <div style="min-width:0;flex:1 1 260px">
+        <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap">
+          <strong style="font-size:13px">账号登录与鉴权状态</strong>
+          ${a ? `<span class="badge b-sky">${authTypeLabel(a.authType)}</span>` : ''}
+          <span class="badge ${statusTone}">${statusText}</span>
+        </div>
+        <div class="mono sub" style="margin-top:4px;word-break:break-all">${esc(a?.accountLabel || '正在检测本机官方 CLI / 凭证状态…')}</div>
+        ${a?.guidance ? `<div class="muted" style="font-size:11px;margin-top:2px">${esc(a.guidance)}</div>` : ''}
+      </div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center">
+        <button class="btn" style="padding:5px 10px;font-size:11.5px" onclick="checkSingleEngineAuth(wlActiveEngine,true)">↻ 刷新状态</button>
+        ${a?.supportsBrowserLogin ? `<button class="btn ${isOk?'':'pri'}" style="padding:5px 12px;font-size:11.5px" onclick="triggerEngineLogin(wlActiveEngine)">${isOk?'重新浏览器登录':'一键浏览器登录'}</button>` : ''}
+        ${a?.supportsApiKey ? `<button class="btn ${(!isOk && !a.supportsBrowserLogin)?'pri':''}" style="padding:5px 12px;font-size:11.5px" onclick="wlApiFormOpen=!wlApiFormOpen;renderEngineAuthBox()">${wlApiFormOpen?'收起配置':a.maskedApiKey?'重新配置 API Key':'配置 API Key'}</button>` : ''}
+      </div>
+    </div>
+    ${formHtml}
+  </div>`;
+}
+
+async function checkSingleEngineAuth(engKey, force = false) {
+  try {
+    const r = await fetch('/api/cli-auth?engine=' + encodeURIComponent(engKey) + (force ? '&refresh=1' : ''));
+    const d = await r.json();
+    if (d.ok && d.auth) { stateAuthMap[engKey] = d.auth; if (wlActiveEngine === engKey) renderEngineAuthBox(); }
+  } catch {}
+}
+window.checkSingleEngineAuth = checkSingleEngineAuth;
+window.triggerEngineLogin = async (engKey) => {
+  pendingBrowserAuthKey = engKey;
+  const d = await (await fetch('/api/cli-auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ cliKey: engKey }) })).json();
+  toast(d.message || '已拉起官方浏览器登录，授权完成后切回即自动刷新状态');
+};
+window.saveApiKey = async (clear = false) => {
+  const apiKey = clear ? '' : ($('wl-api-input')?.value || '').trim();
+  if (!clear && !apiKey && wlActiveEngine !== 'omlx') return toast('请先输入有效的 API Key');
+  const baseUrl = $('wl-api-base')?.value;
+  const providerId = $('wl-api-provider')?.value;
+  const d = await (await fetch('/api/engine-auth/api-key', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ engine: wlActiveEngine, apiKey, baseUrl, providerId, clear }),
+  })).json();
+  if (d.ok) {
+    if (d.auth) stateAuthMap[wlActiveEngine] = d.auth;
+    wlApiFormOpen = false;
+    wlApiShowPlain = false;
+    renderEngineAuthBox();
+    toast(d.message || 'API Key 已保存');
+  } else {
+    toast('保存失败: ' + (d.error || 'unknown'));
+  }
+};
+
+function renderPlatformExtensions() {
+  const isOn = wlEnabledDraft[wlActiveEngine] !== false;
+  $('ext-card').style.display = isOn ? 'block' : 'none';
+  if (!isOn) return;
+  const info = stateExt?.engines?.[wlActiveEngine];
+  const title = stateWl?.engines?.[wlActiveEngine]?.label || (wlActiveEngine.charAt(0).toUpperCase() + wlActiveEngine.slice(1));
+  $('ext-title').textContent = `${title} · 平台扩展配置`;
+  const pls = info?.plugins || [], sks = info?.skills || [], mcs = info?.mcps || [];
+  $('ext-counts').innerHTML = `<span class="badge b-muted">Plugins ${pls.length}</span><span class="badge b-sky">Skills ${sks.length}</span><span class="badge b-ok">MCP ${mcs.length}</span>`;
+  $('ext-paths').innerHTML = (info?.configPaths || []).map((p) => `<span class="badge b-muted mono" style="font-size:10.5px">${esc(p)}</span>`).join('');
+  const plHtml = pls.length ? pls.map((p) => `<div class="ext-item row"><div style="min-width:0"><div class="mono" style="font-size:12px;font-weight:600;word-break:break-all">${esc(p.name)}</div>${p.version?`<div class="muted mono" style="font-size:10.5px">v${esc(p.version.replace(/^v/,''))}</div>`:''}</div><span class="badge ${p.enabled===false?'b-muted':'b-ok'}">${p.enabled===false?'已停用':'已启用'}</span></div>`).join('') : '<div class="muted" style="padding:8px 0">暂未检测到用户级插件</div>';
+  const skHtml = sks.length ? sks.map((s) => `<div class="ext-item"><div class="row"><span class="mono" style="font-size:12px;font-weight:600;word-break:break-all">${esc(s.name)}</span><span class="mono" style="font-size:10px;color:var(--sky);white-space:nowrap">${esc(s.source)}</span></div>${s.description?`<div class="sub" style="margin-top:3px">${esc(s.description)}</div>`:''}</div>`).join('') : '<div class="muted" style="padding:8px 0">暂未检测到 Skills 目录</div>';
+  const mcHtml = mcs.length ? mcs.map((m) => `<div class="ext-item row"><div style="min-width:0"><div class="mono" style="font-size:12px;font-weight:700">${esc(m.name)}</div><div class="muted mono" style="font-size:10.5px">${esc(m.transport||'stdio')}${m.target?` · ${esc(m.target)}`:''}</div></div><span class="badge ${m.enabled===false?'b-muted':'b-ok'}">${m.enabled===false?'已禁用':'已连接'}</span></div>`).join('') : '<div class="muted" style="padding:8px 0">暂未配置 MCP Server</div>';
+  $('ext-grid').innerHTML = `
+    <div class="ext-col"><div class="row"><strong style="font-size:13px;color:var(--violet)">已安装插件 (Plugins)</strong><span class="muted mono">${pls.length} 项</span></div><div class="ext-list">${plHtml}</div></div>
+    <div class="ext-col"><div class="row"><strong style="font-size:13px;color:var(--sky)">可用 Skills</strong><span class="muted mono">${sks.length} 项</span></div><div class="ext-list">${skHtml}</div></div>
+    <div class="ext-col"><div class="row"><strong style="font-size:13px;color:var(--ok)">已接入 MCP Servers</strong><span class="muted mono">${mcs.length} 项</span></div><div class="ext-list">${mcHtml}</div></div>`;
+}
+
+function renderWhitelist() {
+  if (!stateWl) return;
+  const engs = stateWl.engines || {};
+  const keys = Object.keys(engs);
+  if (keys.length && !engs[wlActiveEngine]) wlActiveEngine = keys[0];
+  const dirty = getDirtyEngineSet();
+  const enabledN = keys.filter((k) => wlEnabledDraft[k] !== false).length;
+  $('wl-enabled-badge').textContent = `已启用 ${enabledN}/${keys.length} 平台`;
+  $('wl-dirty-badge').style.display = dirty.size > 0 ? 'inline-flex' : 'none';
+  $('wl-dirty-badge').textContent = `${dirty.size} 个页签待保存`;
+  $('btn-wl-save').textContent = dirty.size > 0 ? `保存全部并热同步 (${dirty.size})` : '保存并热同步';
+
+  $('wl-engines').innerHTML = keys.map((k) => {
+    const tot = (engs[k].models||[]).length, sel = (wlDraft[k]||[]).length || tot;
+    const isOn = wlEnabledDraft[k] !== false, isDirty = dirty.has(k);
+    const dot = `<i style="display:inline-block;width:6px;height:6px;border-radius:999px;background:${isOn?'var(--ok)':'var(--muted)'};margin-right:5px;vertical-align:middle"></i>`;
+    const dirtyDot = isDirty ? `<i title="有未保存改动" style="display:inline-block;width:6px;height:6px;border-radius:999px;background:var(--warn);margin-left:5px;vertical-align:middle"></i>` : '';
+    const tabTitle = engs[k]?.shortLabel || (k.charAt(0).toUpperCase() + k.slice(1));
+    return `<button class="tab ${wlActiveEngine===k?'active':''}" style="${isOn?'':'opacity:0.65'}" onclick="switchWl('${k}')">${dot}${esc(tabTitle)} <span class="mono" style="font-size:10.5px;opacity:0.75">${isOn?`${sel}/${tot}`:'已关闭'}</span>${dirtyDot}</button>`;
+  }).join('');
+
+  const isOn = wlEnabledDraft[wlActiveEngine] !== false;
+  const engLabel = engs[wlActiveEngine]?.label || wlActiveEngine;
+  $('btn-wl-rec').disabled = !isOn;
+  $('btn-wl-all').disabled = !isOn;
+  $('wl-master-bar').innerHTML = `<div class="row" style="flex-wrap:wrap;padding:12px 15px;border-radius:12px;background:${isOn?'var(--ok-soft)':'var(--well)'};border:1px solid ${isOn?'rgba(16,185,129,0.35)':'var(--border-strong)'}">
+    <div>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><strong style="font-size:13.5px">${esc(engLabel)} · 平台总开关</strong><span class="badge ${isOn?'b-ok':'b-muted'}">${isOn?'已启用':'已关闭'}</span></div>
+      <div class="sub" style="margin-top:3px">${isOn?'开启状态：该平台将展示在配额总览、Token 大屏统计、项目目录配置、下方扩展配置及 DSH 模型下拉框中。':'关闭状态：已全局隐藏该平台的配额卡片、Token 统计图表、项目目录配置、下方扩展配置及 DSH 模型列表（随时可重新开启）。'}</div>
+    </div>
+    <button class="btn" style="border-radius:999px;padding:6px 12px" onclick="toggleEngineMaster()">
+      <span style="color:${isOn?'var(--ok)':'var(--muted)'};font-weight:600">${isOn?'已开启':'已关闭'}</span>
+      <span class="toggle ${isOn?'on':''}" style="${isOn?'background:var(--ok)':''}"><i></i></span>
+    </button>
+  </div>`;
+  renderEngineAuthBox();
+
+  const list = engs[wlActiveEngine]?.models || [];
+  const set = new Set(wlDraft[wlActiveEngine] || list.map((m) => String(m.id)));
+  const q = ($('wl-model-filter').value || '').trim().toLowerCase();
+  const visible = q ? list.filter((m) => `${m.name} ${m.id||''} ${m.description||''}`.toLowerCase().includes(q)) : list;
+  $('wl-filter-bar').style.display = isOn && list.length > 8 ? 'flex' : 'none';
+  $('wl-filter-count').textContent = `显示 ${visible.length}/${list.length}`;
+  if (!isOn) {
+    $('wl-grid').innerHTML = `<div style="grid-column:1/-1;padding:22px 16px;border-radius:12px;border:1px dashed var(--border-strong);background:var(--well);text-align:center;color:var(--muted);font-size:12.5px">${esc(engLabel)} 当前已关闭，其他页面、统计信息及下方扩展面板均不再显示该平台内容；已保存的模型偏好仍为您保留，重新开启总开关即可恢复。</div>`;
+  } else {
+    $('wl-grid').innerHTML = visible.map((m) => {
+      const on = set.has(String(m.id));
+      const mInfo = inferModelModalityUi(m, wlActiveEngine);
+      const badgeHtml = `<span class="badge ${modalityBadgeClass(mInfo.testKind)}" style="font-size:10px;padding:1px 6px">${esc(mInfo.modalityLabel)}</span>`;
+      const testBtn = on ? `<button class="btn" style="padding:3px 9px;font-size:11px;font-weight:700;color:var(--accent-ink);border-color:var(--accent-border);white-space:nowrap" onclick="event.stopPropagation();openModelTest('${esc(wlActiveEngine)}','${esc(m.id)}')">▶ ${esc(modalityBtnText(mInfo.testKind))}</button>` : '';
+      return `<div class="wl-card ${on?'on':'off'}" onclick="toggleWl('${esc(m.id)}')"><div style="min-width:0;flex:1"><div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap"><strong style="font-size:13px">${esc(m.name)}</strong>${badgeHtml}</div>${m.id?`<div class="muted mono">${esc(m.id)}</div>`:''}<div class="sub" style="margin-top:3px">${esc(m.description||'')}</div></div><div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:none"><div class="toggle ${on?'on':''}"><i></i></div>${testBtn}</div></div>`;
+    }).join('');
+  }
+  renderPlatformExtensions();
+}
+window.switchWl = (k) => { wlActiveEngine = k; wlApiFormOpen = false; wlApiShowPlain = false; $('wl-model-filter').value = ''; renderWhitelist(); checkSingleEngineAuth(k, false); };
+$('wl-model-filter').addEventListener('input', renderWhitelist);
+window.toggleEngineMaster = async () => {
+  const nextVal = !(wlEnabledDraft[wlActiveEngine] !== false);
+  const label = stateWl?.engines?.[wlActiveEngine]?.label || wlActiveEngine;
+  wlEnabledDraft[wlActiveEngine] = nextVal;
+  renderWhitelist();
+  const r = await fetch('/api/model-whitelist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine: wlActiveEngine, enabled: nextVal, tokenDays: tokDays }) });
+  const d = await r.json();
+  if (d.ok) {
+    applySyncFromWhitelist(d, true);
+    renderWhitelist();
+    toast(nextVal ? `已启用 ${label}，已恢复全站页面与统计显示` : `已关闭 ${label}，已从配额、统计、调度及底部扩展隐藏`);
+  }
+};
+window.toggleWl = (id) => {
+  if (wlEnabledDraft[wlActiveEngine] === false) return toast('请先开启上方「平台总开关」');
+  const list = stateWl?.engines?.[wlActiveEngine]?.models || [];
+  const cur = new Set(wlDraft[wlActiveEngine] || list.map((m) => String(m.id)));
+  if (cur.has(id)) { if (cur.size <= 1) return toast('每个已启用引擎至少保留 1 个可用模型（不想使用可关闭平台总开关）'); cur.delete(id); } else cur.add(id);
+  wlDraft[wlActiveEngine] = [...cur];
+  renderWhitelist();
+};
+$('btn-wl-rec').addEventListener('click', () => {
+  const list = (stateWl?.engines?.[wlActiveEngine]?.models || []).map((m) => String(m.id));
+  const p = stateWl?.recommendedPresets?.[wlActiveEngine];
+  wlDraft[wlActiveEngine] = Array.isArray(p) ? (list.filter((id) => p.includes(id)).length ? list.filter((id) => p.includes(id)) : list.slice(0,3)) : list;
+  renderWhitelist();
+});
+$('btn-wl-all').addEventListener('click', () => { wlDraft[wlActiveEngine] = (stateWl?.engines?.[wlActiveEngine]?.models || []).map((m) => String(m.id)); renderWhitelist(); });
+$('btn-wl-save').addEventListener('click', async () => {
+  const dirtyCount = getDirtyEngineSet().size;
+  const enginesPayload = {}, enabledPayload = {};
+  for (const k of Object.keys(stateWl?.engines || {})) {
+    const allIds = (stateWl.engines[k].models || []).map((m) => String(m.id));
+    enginesPayload[k] = Array.isArray(wlDraft[k]) ? wlDraft[k] : allIds;
+    enabledPayload[k] = wlEnabledDraft[k] !== false;
+  }
+  const r = await fetch('/api/model-whitelist', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engines: enginesPayload, enabledEngines: enabledPayload, tokenDays: tokDays }) });
+  const d = await r.json();
+  if (d.ok) {
+    applySyncFromWhitelist(d, false);
+    renderWhitelist();
+    toast(dirtyCount > 0 ? `已保存全部 ${dirtyCount} 个已修改平台的配置，全站统计与 DSH 下拉框已热更新` : '已热同步全部平台模型配置');
+  }
+});
+async function loadWhitelist(force) {
+  const [wl, ext, authAll, map] = await Promise.all([
+    fetch('/api/model-whitelist' + (force ? '?refresh=1' : '')).then((r) => r.json()),
+    fetch('/api/platform-extensions').then((r) => r.json()),
+    fetch('/api/cli-auth?all=1' + (force ? '&refresh=1' : '')).then((r) => r.json()).catch(() => ({})),
+    stateMap ? Promise.resolve(stateMap) : fetch('/api/project-map').then((r) => r.json()).catch(() => null),
+  ]);
+  stateWl = wl;
+  stateExt = ext;
+  if (map) stateMap = map;
+  for (const it of authAll?.items || []) stateAuthMap[it.cliKey] = it;
+  for (const k of Object.keys(stateWl.engines || {})) {
+    const allIds = (stateWl.engines[k].models || []).map((m) => String(m.id));
+    const allSet = new Set(allIds);
+    const rawSaved = stateWl.enabledByEngine?.[k];
+    const validSaved = Array.isArray(rawSaved) ? rawSaved.map(String).filter((id) => allSet.has(id)) : [];
+    const saved = validSaved.length > 0 ? validSaved : allIds;
+    wlBaseModels[k] = saved;
+    wlDraft[k] = [...saved];
+    wlBaseEnabled[k] = stateWl.enabledEngines?.[k] !== false;
+    wlEnabledDraft[k] = wlBaseEnabled[k];
+  }
+  renderWhitelist();
+  checkSingleEngineAuth(wlActiveEngine, false);
+}
+
+// Workspace Auto-Mapping Matrix (账号状态已合并至「模型管理」)
+function renderProjectMapOnly(map) {
+  stateMap = map;
+  const labels = { antigravity: 'Antigravity (CLI)', codex: 'Codex (CLI)', kiro: 'Kiro (CLI)' };
+  const cliKeys = ['antigravity', 'codex', 'kiro'].filter((k) => stateWl?.enabledEngines?.[k] !== false);
+  $('project-map-thead').innerHTML = `<tr><th>DSH Workspace</th>${cliKeys.map((ck) => `<th>${labels[ck]}</th>`).join('')}</tr>`;
+  $('project-map-tbody').innerHTML = cliKeys.length === 0
+    ? '<tr><td class="muted" style="text-align:center;padding:20px">Antigravity / Codex / Kiro 均已在「模型管理」中关闭</td></tr>'
+    : (map.dshWorkspaces || []).map((ws) => {
+    const rowM = (map.mappings || {})[ws.normalizedPath] || {};
+    const cells = cliKeys.map((ck) => {
+      const m = rowM[ck], list = map.thirdParty?.[ck] || [], act = m?.targetPath || ws.normalizedPath;
+      const hasSelf = list.some((c) => c.normalizedPath === ws.normalizedPath);
+      const lbl = m?.mode === 'auto-path' ? '精确匹配同目录' : m?.mode === 'auto-name' ? '同名自动匹配' : m?.mode === 'user-mapped' ? '自定义覆盖' : '自动建项 · 同目录';
+      const tone = (m?.mode === 'auto-path' || m?.mode === 'auto-name') ? 'b-ok' : m?.mode === 'user-mapped' ? 'b-accent' : 'b-sky';
+      const opts = `${!hasSelf ? `<option value="${esc(ws.normalizedPath)}" ${act===ws.normalizedPath?'selected':''}>${esc(ws.title)}（同目录自动建项）</option>` : ''}${list.map((c) => `<option value="${esc(c.normalizedPath)}" ${act===c.normalizedPath?'selected':''}>${esc(c.name)}${c.normalizedPath===ws.normalizedPath?'（精确匹配）':''}</option>`).join('')}`;
+      return `<td><span class="badge ${tone}">${lbl}</span><div style="display:flex;gap:5px;margin-top:6px"><select style="flex:1;padding:4px 6px;font-size:11.5px" onchange="overrideMap('${esc(ws.normalizedPath)}','${esc(ws.title)}','${ck}',this.value)">${opts}</select>${m?.mode==='user-mapped'?`<button class="btn" style="padding:4px 7px;font-size:11px" onclick="resetMap('${esc(ws.normalizedPath)}','${ck}')">恢复自动</button>`:''}</div></td>`;
+    }).join('');
+    return `<tr><td><strong>${esc(ws.title)}</strong><div class="muted mono">${esc(ws.path.replace(/^\/Users\/[^/]+/,'~'))}</div></td>${cells}</tr>`;
+  }).join('');
+}
+window.overrideMap = async (dshPath, dshTitle, cliKey, targetPath) => {
+  const list = stateMap?.thirdParty?.[cliKey] || [], cand = list.find((c) => c.normalizedPath === targetPath);
+  await fetch('/api/project-map/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dshPath, dshTitle, cliKey, mode: targetPath===dshPath?'auto-created':'user-mapped', targetPath, targetName: targetPath===dshPath?dshTitle:(cand?.name||dshTitle), persist: true }) });
+  toast('已更新工作目录映射'); loadCliAndMap();
+};
+window.resetMap = async (dshPath, cliKey) => { await fetch('/api/project-map/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ dshPath, cliKey }) }); toast('已恢复自动匹配'); loadCliAndMap(); };
+$('btn-auto-align').addEventListener('click', async () => { const d = await (await fetch('/api/project-map/auto-align', { method: 'POST' })).json(); if (d.ok) { toast(`已自动对齐全部 ${d.alignedCount} 项映射`); loadCliAndMap(); } });
+async function loadCliAndMap() { const m = await fetch('/api/project-map').then((r) => r.json()); renderProjectMapOnly(m); }
+
+// Modality-Aware Model Test Slide-Over Studio (Fixed Panel · Rich Markdown · OCR/Vision/Chat/ImageGen/TTS/ASR/Embedding)
+function renderMtTemplates() {
+  const list = MT_TEMPLATES[mtActiveMode] || MT_TEMPLATES.chat;
+  $('mt-tpls').innerHTML = list.map((t) => `<button class="tpl-chip ${mtActiveTpl===t.id?'active':''}" onclick="selectMtTpl('${t.id}')">${esc(t.label)}</button>`).join('');
+}
+window.selectMtTpl = (id) => {
+  const list = MT_TEMPLATES[mtActiveMode] || MT_TEMPLATES.chat;
+  const t = list.find((x) => x.id === id);
+  if (!t) return;
+  mtActiveTpl = id;
+  $('mt-prompt').value = t.prompt;
+  renderMtTemplates();
+};
+function renderMtSparkline() {
+  if (mtSpeedSamples.length < 2) { $('mt-sparkline').innerHTML = ''; return; }
+  const w = 132, h = 26, mx = Math.max(10, ...mtSpeedSamples);
+  const pts = mtSpeedSamples.map((v, i) => `${((i/(mtSpeedSamples.length-1))*(w-4)+2).toFixed(1)},${(h-3-(Math.max(0,v)/mx)*(h-6)).toFixed(1)}`);
+  $('mt-sparkline').innerHTML = `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" style="display:block"><polygon points="2,${h-2} ${pts.join(' ')} ${w-2},${h-2}" fill="var(--accent-soft)"></polygon><polyline points="${pts.join(' ')}" fill="none" stroke="var(--accent)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>`;
+}
+function updateMtOutputView(text, placeholder = '') {
+  mtRawOutput = text || '';
+  const hasText = Boolean(mtRawOutput);
+  $('mt-output-raw').textContent = hasText ? mtRawOutput : placeholder;
+  $('mt-output-md').innerHTML = hasText ? renderMarkdownHtml(mtRawOutput) : `<span class="muted">${esc(placeholder)}</span>`;
+  const isTextOut = ['chat', 'ocr', 'vision', 'asr'].includes(mtActiveMode);
+  $('mt-output-md').style.display = isTextOut && mtRenderMode === 'markdown' ? 'block' : 'none';
+  $('mt-output-raw').style.display = isTextOut && mtRenderMode === 'raw' ? 'block' : 'none';
+  $('btn-mt-md-toggle').style.display = isTextOut ? 'inline-flex' : 'none';
+  $('btn-mt-md-toggle').textContent = mtRenderMode === 'markdown' ? '查看原始文本' : 'Markdown 渲染';
+}
+window.toggleMtRenderMode = () => {
+  mtRenderMode = mtRenderMode === 'markdown' ? 'raw' : 'markdown';
+  updateMtOutputView(mtRawOutput, '点击发送按钮开始测试。');
+};
+function loadMtImageFile(file) {
+  if (!file || !file.type?.startsWith('image/')) return toast('请上传 PNG / JPG / WebP 图片');
+  if (file.size > 16 * 1024 * 1024) return toast('图片体积不能超过 16MB');
+  const reader = new FileReader();
+  reader.onload = () => {
+    const dataUrl = String(reader.result || '');
+    const img = new Image();
+    img.onload = () => { setMtImage({ dataUrl, name: file.name || 'pasted-image.png', width: img.width, height: img.height }); };
+    img.onerror = () => { setMtImage({ dataUrl, name: file.name || 'image.png', width: 0, height: 0 }); };
+    img.src = dataUrl;
+  };
+  reader.readAsDataURL(file);
+}
+function setMtImage(obj) {
+  mtImage = obj;
+  $('mt-img-box').classList.toggle('ready', Boolean(obj));
+  $('mt-img-preview').style.display = obj ? 'flex' : 'none';
+  $('btn-mt-img-clear').style.display = obj ? 'inline-flex' : 'none';
+  if (obj) {
+    $('mt-img-thumb').src = obj.dataUrl;
+    $('mt-img-name').textContent = obj.name || 'uploaded.png';
+    $('mt-img-meta').textContent = `${obj.width && obj.height ? `${obj.width}×${obj.height} px · ` : ''}约 ${Math.round((obj.dataUrl.length * 0.75) / 1024)} KB`;
+  }
+}
+window.useMtSampleImage = () => { setMtImage(makeSampleOcrImageDataUrl()); toast('已生成中文+表格 OCR 测试样图'); };
+window.clearMtImage = () => setMtImage(null);
+$('mt-img-input').addEventListener('change', (e) => { if (e.target.files?.[0]) loadMtImageFile(e.target.files[0]); e.target.value = ''; });
+$('mt-img-box').addEventListener('dragover', (e) => { e.preventDefault(); $('mt-img-box').classList.add('drag'); });
+$('mt-img-box').addEventListener('dragleave', () => $('mt-img-box').classList.remove('drag'));
+$('mt-img-box').addEventListener('drop', (e) => { e.preventDefault(); $('mt-img-box').classList.remove('drag'); if (e.dataTransfer?.files?.[0]) loadMtImageFile(e.dataTransfer.files[0]); });
+window.addEventListener('paste', (e) => {
+  if (!$('test-drawer-mask').classList.contains('open')) return;
+  if (mtActiveMode !== 'ocr' && mtActiveMode !== 'vision') return;
+  for (const it of e.clipboardData?.items || []) {
+    if (it.type?.startsWith('image/')) { const f = it.getAsFile(); if (f) { e.preventDefault(); loadMtImageFile(f); toast('已从剪贴板粘贴图片'); break; } }
+  }
+});
+$('mt-asr-input').addEventListener('change', (e) => {
+  const f = e.target.files?.[0]; e.target.value = '';
+  if (!f) return;
+  if (f.size > 20 * 1024 * 1024) return toast('音频文件不能超过 20MB');
+  const reader = new FileReader();
+  reader.onload = () => {
+    mtAudio = { dataUrl: String(reader.result || ''), name: f.name, size: f.size };
+    $('mt-asr-file-meta').textContent = `${f.name} · ${(f.size / 1024).toFixed(1)} KB`;
+    $('mt-asr-box').classList.add('ready');
+  };
+  reader.readAsDataURL(f);
+});
+
+function applyMtModeLayout(mode) {
+  mtActiveMode = mode;
+  $('mt-vision-mode-bar').style.display = mtBaseKind === 'vision' ? 'flex' : 'none';
+  $('btn-mt-mode-chat').classList.toggle('active', mode === 'chat');
+  $('btn-mt-mode-vision').classList.toggle('active', mode === 'vision');
+  $('mt-cfg-grid').style.display = mode === 'chat' ? 'grid' : 'none';
+  $('mt-img-box').style.display = (mode === 'ocr' || mode === 'vision') ? 'flex' : 'none';
+  $('mt-imggen-cfg').style.display = mode === 'image-gen' ? 'grid' : 'none';
+  $('mt-tts-cfg').style.display = mode === 'tts' ? 'grid' : 'none';
+  $('mt-asr-box').style.display = mode === 'asr' ? 'flex' : 'none';
+  $('mt-emb-box').style.display = mode === 'embedding' ? 'flex' : 'none';
+  $('mt-prompt-card').style.display = ['chat', 'ocr', 'vision', 'image-gen', 'tts'].includes(mode) ? 'flex' : 'none';
+  $('mt-imggen-out').style.display = mode === 'image-gen' ? 'flex' : 'none';
+  $('mt-tts-out').style.display = mode === 'tts' ? 'flex' : 'none';
+  $('mt-emb-out').style.display = mode === 'embedding' ? 'flex' : 'none';
+  const titles = {
+    chat: ['快捷测试话术模板', '模型测试回答', '▶ 发送测试', 'tok/s', '点击「发送测试」验证该模型的真实版本、工作目录与流式输出速率。'],
+    ocr: ['OCR 识别指令模板', 'OCR 识别结果', '▶ 开始 OCR 识图', 'tok/s', '请先上传图片（或点击「生成 OCR 样图」），再点击「开始 OCR 识图」。'],
+    vision: ['识图提问模板', '多模态识图回答', '▶ 发送识图测试', 'tok/s', '请上传或 Cmd+V 粘贴图片后，点击「发送识图测试」。'],
+    'image-gen': ['画面提示词模板', '生成图片结果', '▶ 生成图片', 's/张', ''],
+    tts: ['语音播报测试文本', '合成语音回放', '▶ 合成语音', '字/秒', ''],
+    asr: ['', '语音转写文本', '▶ 开始转写', '字/秒', '请选择音频文件后点击「开始转写」。'],
+    embedding: ['', '向量相似度分析', '▶ 计算向量', 'tok/s', ''],
+  };
+  const [tplH, resT, runLbl, unit, ph] = titles[mode] || titles.chat;
+  $('mt-tpl-heading').textContent = tplH;
+  $('mt-result-title').textContent = resT;
+  $('btn-mt-run').textContent = runLbl;
+  $('mt-speed-unit').textContent = unit;
+  const list = MT_TEMPLATES[mode] || MT_TEMPLATES.chat;
+  mtActiveTpl = list[0]?.id || 'custom';
+  $('mt-prompt').value = list[0]?.prompt || '';
+  renderMtTemplates();
+  updateMtOutputView('', ph);
+  $('mt-imggen-out').innerHTML = '<div class="muted" style="padding:12px 0">输入画面提示词并点击「生成图片」查看生成效果。</div>';
+  $('mt-tts-out').innerHTML = '<div class="muted" style="padding:12px 0">输入文本并点击「合成语音」试听与下载音频。</div>';
+  $('mt-emb-out').innerHTML = '<div class="muted" style="padding:12px 0">点击「计算向量与相似度」查看维度与余弦相似度。</div>';
+  $('mt-reasoning-wrap').style.display = 'none';
+  $('mt-status-badge').className = 'badge b-muted';
+  $('mt-status-badge').textContent = '就绪';
+  $('mt-speed-lbl').textContent = '实时速率';
+  $('mt-speed-val').textContent = '0.0';
+  $('mt-speed-meta').innerHTML = '<span>输出 0 tok</span><span>耗时 0.00s</span>';
+  mtSpeedSamples = [];
+  renderMtSparkline();
+}
+window.switchMtVisionMode = (m) => { if (!mtAbort) applyMtModeLayout(m); };
+
+window.openModelTest = async (engineKey, modelId) => {
+  if (mtAbort) { try { mtAbort.abort(); } catch {} mtAbort = null; }
+  const eng = stateWl?.engines?.[engineKey];
+  const m = (eng?.models || []).find((x) => String(x.id) === String(modelId)) || { id: modelId, name: modelId, efforts: [] };
+  const mInfo = inferModelModalityUi(m, engineKey);
+  mtTarget = { engineKey, engineLabel: eng?.shortLabel || eng?.label || engineKey, model: m };
+  mtBaseKind = mInfo.testKind;
+  mtRenderMode = 'markdown';
+  setMtImage(null);
+  mtAudio = null;
+  $('mt-asr-file-meta').textContent = '尚未选择音频文件';
+  $('mt-asr-box').classList.remove('ready');
+  $('mt-engine-badge').textContent = mtTarget.engineLabel;
+  $('mt-modality-badge').className = 'badge ' + modalityBadgeClass(mtBaseKind);
+  $('mt-modality-badge').textContent = mInfo.modalityLabel;
+  $('mt-model-name').textContent = m.name || m.id;
+  $('mt-model-sub').textContent = `模型 ID: ${m.id || 'default'} · 固定面板（点击右侧「关闭」退出）`;
+  if (!stateMap) { try { stateMap = await fetch('/api/project-map').then((r) => r.json()); } catch {} }
+  const ws = stateMap?.dshWorkspaces || [];
+  $('mt-cwd').innerHTML = ws.length ? ws.map((w) => `<option value="${esc(w.normalizedPath)}">${esc(w.title)} — ${esc(w.path.replace(/^\/Users\/[^/]+/,'~'))}</option>`).join('') : '<option value="">默认工作目录</option>';
+  const effs = Array.isArray(m.efforts) ? m.efforts : [];
+  $('mt-effort-wrap').style.display = effs.length ? 'block' : 'none';
+  $('mt-cfg-grid').style.gridTemplateColumns = effs.length ? '1fr 148px' : '1fr';
+  $('mt-effort').innerHTML = effs.map((e) => `<option value="${esc(e)}" ${e===m.defaultEffort?'selected':''}>${esc(e.toUpperCase())}</option>`).join('');
+  if (mtBaseKind === 'tts') {
+    $('mt-tts-voice').innerHTML = '<option value="alloy">Alloy (均衡)</option><option value="nova">Nova (自然女声)</option>';
+    fetch('/api/model-test/voices').then((r) => r.json()).then((d) => {
+      if (Array.isArray(d?.voices) && d.voices.length) $('mt-tts-voice').innerHTML = d.voices.map((v) => `<option value="${esc(v.id)}">${esc(v.name || v.id)}</option>`).join('');
+    }).catch(() => {});
+  }
+  applyMtModeLayout(mtBaseKind === 'vision' ? 'chat' : mtBaseKind);
+  $('btn-mt-run').style.display = 'inline-flex';
+  $('btn-mt-stop').style.display = 'none';
+  $('btn-mt-copy').style.display = 'none';
+  $('btn-mt-clear').style.display = 'none';
+  $('test-drawer-mask').classList.add('open');
+};
+window.closeModelTest = () => {
+  if (mtAbort) { try { mtAbort.abort(); } catch {} mtAbort = null; }
+  $('test-drawer-mask').classList.remove('open');
+};
+// 注意：刻意不绑定 backdrop 点击关闭，防止划词选字/拖拽滚动条/粘贴截图时意外收起测试面板！
+$('mt-prompt').addEventListener('input', () => { mtActiveTpl = 'custom'; renderMtTemplates(); });
+$('btn-mt-stop').addEventListener('click', () => { if (mtAbort) { try { mtAbort.abort(); } catch {} mtAbort = null; } });
+$('btn-mt-copy').addEventListener('click', () => { try { navigator.clipboard.writeText(mtRawOutput); toast('已复制测试回答原文'); } catch {} });
+$('btn-mt-clear').addEventListener('click', () => applyMtModeLayout(mtActiveMode));
+
+window.runMtTest = async () => {
+  if (!mtTarget) return;
+  if (mtAbort) { try { mtAbort.abort(); } catch {} }
+  const mode = mtActiveMode;
+  const startedAt = Date.now();
+  if (mode === 'embedding') {
+    const a = $('mt-emb-a').value.trim(), b = $('mt-emb-b').value.trim();
+    if (!a || !b) return toast('请输入两段待比对文本');
+    $('mt-status-badge').className = 'badge b-accent pulse'; $('mt-status-badge').textContent = '● 计算向量中';
+    try {
+      const d = await (await fetch('/api/model-test/embedding', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine: mtTarget.engineKey, model: mtTarget.model.id, texts: [a, b] }) })).json();
+      if (!d.ok) throw new Error(d.error || 'Embedding 失败');
+      const pct = Math.max(0, Math.min(100, (d.cosineSimilarity || 0) * 100));
+      $('mt-emb-out').innerHTML = `<div class="well" style="margin:0"><div class="row"><strong>余弦相似度</strong><strong class="mono" style="font-size:18px;color:var(--ok)">${pct.toFixed(1)}% (${d.cosineSimilarity})</strong></div><div style="height:8px;border-radius:999px;background:var(--ring-track);overflow:hidden"><div style="width:${pct.toFixed(1)}%;height:100%;background:var(--ok)"></div></div><div class="mono sub">维度: ${d.dimensions}-D · 向量 A 范数: ${d.norms?.[0]} · 向量 B 范数: ${d.norms?.[1]}</div><div class="mono muted" style="font-size:11px">向量 A 前 8 维: [${(d.previewA||[]).join(', ')}]</div></div>`;
+      $('mt-speed-lbl').textContent = '吞吐速率'; $('mt-speed-val').textContent = String(d.tokensPerSec || 0);
+      $('mt-speed-meta').innerHTML = `<span>消耗 ${d.totalTokens||0} tok</span><span>耗时 ${((d.durationMs||0)/1000).toFixed(2)}s</span>`;
+      $('mt-status-badge').className = 'badge b-ok'; $('mt-status-badge').textContent = '计算完成';
+    } catch (e) {
+      $('mt-emb-out').innerHTML = `<div class="badge b-danger">失败: ${esc(e.message)}</div>`;
+      $('mt-status-badge').className = 'badge b-danger'; $('mt-status-badge').textContent = '测试失败';
+    }
+    return;
+  }
+  if (mode === 'tts') {
+    const text = $('mt-prompt').value.trim();
+    if (!text) return toast('请输入待合成语音文本');
+    $('mt-status-badge').className = 'badge b-accent pulse'; $('mt-status-badge').textContent = '● 合成语音中';
+    try {
+      const d = await (await fetch('/api/model-test/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine: mtTarget.engineKey, model: mtTarget.model.id, text, voice: $('mt-tts-voice').value, speed: Number($('mt-tts-speed').value || 1) }) })).json();
+      if (!d.ok) throw new Error(d.error || 'TTS 合成失败');
+      $('mt-tts-out').innerHTML = `<div class="well" style="margin:0"><audio controls autoplay src="${d.audioDataUrl}" style="width:100%"></audio><div class="row muted mono"><span>音色: ${esc(d.voice)} · 大小: ${(d.bytes/1024).toFixed(1)} KB</span><a href="${d.audioDataUrl}" download="workbench-tts.${esc(d.format||'mp3')}" class="btn" style="padding:3px 9px;font-size:11px;text-decoration:none">下载音频</a></div></div>`;
+      $('mt-speed-lbl').textContent = '合成速率'; $('mt-speed-val').textContent = String(d.charsPerSec || 0);
+      $('mt-speed-meta').innerHTML = `<span>${d.chars||text.length} 字</span><span>耗时 ${((d.durationMs||0)/1000).toFixed(2)}s</span>`;
+      $('mt-status-badge').className = 'badge b-ok'; $('mt-status-badge').textContent = '合成完成';
+    } catch (e) {
+      $('mt-tts-out').innerHTML = `<div class="badge b-danger">合成失败: ${esc(e.message)}</div>`;
+      $('mt-status-badge').className = 'badge b-danger'; $('mt-status-badge').textContent = '测试失败';
+    }
+    return;
+  }
+  if (mode === 'asr') {
+    if (!mtAudio) return toast('请先选择音频文件');
+    $('mt-status-badge').className = 'badge b-accent pulse'; $('mt-status-badge').textContent = '● 语音转写中';
+    try {
+      const d = await (await fetch('/api/model-test/asr', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine: mtTarget.engineKey, model: mtTarget.model.id, audioDataUrl: mtAudio.dataUrl, fileName: mtAudio.name, language: $('mt-asr-lang').value || undefined }) })).json();
+      if (!d.ok) throw new Error(d.error || 'ASR 转写失败');
+      updateMtOutputView(d.text || '(未识别到语音文本)', '');
+      $('mt-speed-lbl').textContent = '转写速率'; $('mt-speed-val').textContent = String(d.charsPerSec || 0);
+      $('mt-speed-meta').innerHTML = `<span>${(d.text||'').length} 字</span><span>耗时 ${((d.durationMs||0)/1000).toFixed(2)}s</span>`;
+      $('mt-status-badge').className = 'badge b-ok'; $('mt-status-badge').textContent = '转写完成';
+      $('btn-mt-copy').style.display = 'inline-flex'; $('btn-mt-clear').style.display = 'inline-flex';
+    } catch (e) {
+      updateMtOutputView('转写失败: ' + e.message, '');
+      $('mt-status-badge').className = 'badge b-danger'; $('mt-status-badge').textContent = '测试失败';
+    }
+    return;
+  }
+  if (mode === 'image-gen') {
+    const prompt = $('mt-prompt').value.trim();
+    if (!prompt) return toast('请输入画面描述提示词');
+    $('mt-status-badge').className = 'badge b-accent pulse'; $('mt-status-badge').textContent = '● 生图中';
+    try {
+      const d = await (await fetch('/api/model-test/image', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ engine: mtTarget.engineKey, model: mtTarget.model.id, prompt, size: $('mt-imggen-size').value, quality: $('mt-imggen-quality').value }) })).json();
+      if (!d.ok) throw new Error(d.error || '生图失败');
+      $('mt-imggen-out').innerHTML = (d.images || []).map((img, i) => `<div class="well" style="margin:0"><img src="${img.dataUrl || img.url}" alt="Generated ${i+1}" style="width:100%;max-height:360px;object-fit:contain;border-radius:9px;background:#fff" /><div class="row muted mono"><span>${esc(d.size || '')} · 耗时 ${((d.durationMs||0)/1000).toFixed(2)}s</span><a href="${img.dataUrl || img.url}" download="workbench-gen-${i+1}.png" class="btn" style="padding:3px 9px;font-size:11px;text-decoration:none">下载原图</a></div></div>`).join('');
+      $('mt-speed-lbl').textContent = '生成耗时'; $('mt-speed-val').textContent = ((d.durationMs||0)/1000).toFixed(2);
+      $('mt-speed-meta').innerHTML = `<span>产出 ${(d.images||[]).length} 张</span><span>分辨率 ${esc(d.size||'')}</span>`;
+      $('mt-status-badge').className = 'badge b-ok'; $('mt-status-badge').textContent = '生图完成';
+    } catch (e) {
+      $('mt-imggen-out').innerHTML = `<div class="badge b-danger">生图失败: ${esc(e.message)}</div>`;
+      $('mt-status-badge').className = 'badge b-danger'; $('mt-status-badge').textContent = '测试失败';
+    }
+    return;
+  }
+
+  // Streaming SSE modes: chat / ocr / vision
+  const prompt = $('mt-prompt').value.trim();
+  if (!prompt) return toast('请输入测试问题或选择模板');
+  if ((mode === 'ocr' || mode === 'vision') && !mtImage) return toast('请先上传图片、Cmd+V 粘贴截图或点击「生成 OCR 样图」');
+  mtAbort = new AbortController();
+  let outText = '', reasonText = '', outTok = 0, ttftMs = null, avgTps = 0;
+  mtSpeedSamples = []; renderMtSparkline();
+  $('btn-mt-run').style.display = 'none';
+  $('btn-mt-stop').style.display = 'inline-flex';
+  $('btn-mt-copy').style.display = 'none';
+  $('btn-mt-clear').style.display = 'none';
+  updateMtOutputView('', '正在建立连接并等待首个 Token…');
+  $('mt-reasoning-wrap').style.display = 'none';
+  $('mt-reasoning-pre').textContent = '';
+  $('mt-status-badge').className = 'badge b-accent pulse';
+  $('mt-status-badge').textContent = mode === 'ocr' ? '● OCR 识别中' : '● 流式生成中';
+  $('mt-speed-lbl').textContent = '实时速率';
+  $('mt-speed-bar').style.background = 'var(--accent-soft)';
+  $('mt-speed-bar').style.borderColor = 'var(--accent-border)';
+  const ticker = setInterval(() => {
+    const elSec = ((Date.now() - startedAt) / 1000).toFixed(2);
+    $('mt-speed-meta').innerHTML = `<span>均速 ${avgTps.toFixed(1)} tok/s</span><span>输出 ${outTok} tok</span>${ttftMs!=null?`<span>首字 ${(ttftMs/1000).toFixed(2)}s</span>`:''}<span>耗时 ${elSec}s</span>`;
+  }, 250);
+  try {
+    const payload = {
+      agent: mtTarget.engineKey, model: mtTarget.model.id || '',
+      effort: mode === 'chat' ? ($('mt-effort').value || '') : '',
+      cwd: mode === 'chat' ? ($('mt-cwd').value || undefined) : undefined,
+      prompt, testKind: mode,
+      images: (mode === 'ocr' || mode === 'vision') && mtImage ? [{ dataUrl: mtImage.dataUrl, name: mtImage.name }] : undefined,
+      timeoutMs: 180000,
+    };
+    const res = await fetch('/api/dispatch/stream', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: mtAbort.signal });
+    if (!res.ok || !res.body) throw new Error('HTTP ' + res.status);
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = '', sawDone = false;
+    const handle = (evName, raw) => {
+      let d; try { d = JSON.parse(raw); } catch { return; }
+      if (evName === 'delta') {
+        if (d.channel === 'reasoning') {
+          reasonText += d.text || '';
+          $('mt-reasoning-wrap').style.display = 'flex';
+          $('mt-reasoning-lbl').textContent = `思考过程 (${reasonText.length} 字符)`;
+          $('mt-reasoning-pre').textContent = reasonText;
+        } else {
+          outText += d.text || '';
+          updateMtOutputView(outText, '');
+          const box = mtRenderMode === 'markdown' ? $('mt-output-md') : $('mt-output-raw');
+          box.scrollTop = box.scrollHeight;
+        }
+        outTok = Number(d.outputTokens || 0);
+        avgTps = Number(d.avgTokensPerSec || 0);
+        ttftMs = d.ttftMs != null ? Number(d.ttftMs) : ttftMs;
+        const inst = Number(d.instantTokensPerSec || 0);
+        $('mt-speed-val').textContent = inst.toFixed(1);
+        if (inst > 0) { mtSpeedSamples = [...mtSpeedSamples.slice(-27), inst]; renderMtSparkline(); }
+      } else if (evName === 'done') {
+        sawDone = true;
+        if (d.output) { outText = d.output; updateMtOutputView(outText, ''); }
+        outTok = Number(d.outputTokens || outTok);
+        avgTps = Number(d.avgTokensPerSec || avgTps);
+        ttftMs = d.ttftMs != null ? Number(d.ttftMs) : ttftMs;
+        $('mt-speed-lbl').textContent = '平均速率';
+        $('mt-speed-val').textContent = avgTps.toFixed(1);
+        $('mt-speed-meta').innerHTML = `<span>输出 ${outTok} tok</span>${ttftMs!=null?`<span>首字 ${(ttftMs/1000).toFixed(2)}s</span>`:''}<span>耗时 ${((d.durationMs||(Date.now()-startedAt))/1000).toFixed(2)}s</span>`;
+        if (avgTps > 0) { mtSpeedSamples = [...mtSpeedSamples.slice(-27), avgTps]; renderMtSparkline(); }
+        $('mt-status-badge').className = 'badge b-ok';
+        $('mt-status-badge').textContent = '测试完成';
+      } else if (evName === 'error') {
+        sawDone = true;
+        updateMtOutputView('**测试失败**: ' + (d.error || 'unknown'), '');
+        $('mt-status-badge').className = 'badge b-danger';
+        $('mt-status-badge').textContent = '测试失败';
+      }
+    };
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let sep;
+      while ((sep = buf.indexOf('\n\n')) !== -1) {
+        const blk = buf.slice(0, sep); buf = buf.slice(sep + 2);
+        let ev = 'message', lines = [];
+        for (const l of blk.split('\n')) {
+          if (l.startsWith('event:')) ev = l.slice(6).trim();
+          else if (l.startsWith('data:')) lines.push(l.slice(5).trim());
+        }
+        if (lines.length) handle(ev, lines.join('\n'));
+      }
+    }
+    if (!sawDone && !mtAbort.signal.aborted) {
+      $('mt-status-badge').className = 'badge b-ok';
+      $('mt-status-badge').textContent = '测试完成';
+    }
+  } catch (err) {
+    if (mtAbort?.signal?.aborted) {
+      $('mt-status-badge').className = 'badge b-warn';
+      $('mt-status-badge').textContent = '已手动停止';
+    } else {
+      updateMtOutputView('**测试失败**: ' + (err?.message || err), '');
+      $('mt-status-badge').className = 'badge b-danger';
+      $('mt-status-badge').textContent = '测试失败';
+    }
+  } finally {
+    clearInterval(ticker);
+    mtAbort = null;
+    $('btn-mt-run').style.display = 'inline-flex';
+    $('btn-mt-stop').style.display = 'none';
+    $('btn-mt-copy').style.display = outText ? 'inline-flex' : 'none';
+    $('btn-mt-clear').style.display = 'inline-flex';
+    $('mt-speed-bar').style.background = 'var(--well)';
+    $('mt-speed-bar').style.borderColor = 'var(--border)';
+  }
+};
+
+// Modular Harness SSOT
+let stateHarness = null, harnessActiveId = '01-persona-and-communication', hModDrafts = {}, hModEnabled = {}, hRefDrafts = {};
+function getHarnessDirtyIds() {
+  const dirty = new Set();
+  for (const m of stateHarness?.modules || []) {
+    if ((hModDrafts[m.id] ?? m.content) !== (m.content || '') || (hModEnabled[m.id] !== false) !== (m.enabled !== false)) dirty.add(m.id);
+  }
+  for (const r of stateHarness?.references || []) {
+    if ((hRefDrafts[r.id] ?? r.content) !== (r.content || '')) dirty.add(r.id);
+  }
+  return dirty;
+}
+function buildHarnessCompiledPreview() {
+  const blocks = (stateHarness?.modules || []).filter((m) => hModEnabled[m.id] !== false).map((m) => String(hModDrafts[m.id] ?? m.content ?? '').trim()).filter(Boolean);
+  return `# Personal Global AGENTS.md · 个人跨端协作总纲\n\n> 单一真源由 \`~/.harness/modules/*.md\` 模块化编译生成，经 \`sync-harness.mjs\` 自动同步至全部 AI 客户端。\n\n${blocks.join('\n\n')}\n`;
+}
+function renderHarnessModules() {
+  if (!stateHarness) return;
+  const mods = stateHarness.modules || [], refs = stateHarness.references || [];
+  const dirty = getHarnessDirtyIds();
+  const compiled = buildHarnessCompiledPreview();
+  const lines = compiled.trim().split('\n').length;
+  const estTok = Math.ceil(compiled.length / 2.6);
+  const bTone = lines <= 120 ? 'b-ok' : lines <= 180 ? 'b-warn' : 'b-danger';
+  const bLbl = lines <= 120 ? '精简健康 (≤120行)' : lines <= 180 ? '适中' : '偏重';
+  $('harness-budget-badge').className = 'badge ' + bTone;
+  $('harness-budget-badge').textContent = `${lines} 行 · ~${estTok} tok · ${bLbl}`;
+  $('harness-dirty-badge').style.display = dirty.size > 0 ? 'inline-flex' : 'none';
+  $('harness-dirty-badge').textContent = `${dirty.size} 个模块待保存`;
+  $('btn-save-agents').textContent = dirty.size > 0 ? `保存全部并全端同步 (${dirty.size})` : '保存并全端同步';
+
+  const modBtns = mods.map((m) => {
+    const on = hModEnabled[m.id] !== false, act = harnessActiveId === m.id, dDot = dirty.has(m.id) ? '<i style="display:inline-block;width:6px;height:6px;border-radius:999px;background:var(--warn);margin-left:5px"></i>' : '';
+    return `<button class="tab ${act?'active':''}" style="padding:5px 10px;font-size:12px;${on?'':'opacity:0.6'}" onclick="selectHarnessItem('${m.id}')"><i style="display:inline-block;width:6px;height:6px;border-radius:999px;background:${on?'var(--ok)':'var(--muted)'};margin-right:5px"></i>${esc(m.title)}${dDot}</button>`;
+  }).join('');
+  const refBtns = refs.map((r) => {
+    const act = harnessActiveId === r.id, dDot = dirty.has(r.id) ? '<i style="display:inline-block;width:6px;height:6px;border-radius:999px;background:var(--warn);margin-left:5px"></i>' : '';
+    return `<button class="tab ${act?'active':''}" style="padding:5px 10px;font-size:12px" onclick="selectHarnessItem('${r.id}')">${esc(r.title.replace(/^按需模板\s*·\s*/,''))}${dDot}</button>`;
+  }).join('');
+  $('harness-mod-bar').innerHTML = `
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-weight:700;font-size:11px">常驻模块:</span>${modBtns}</div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding-top:6px;border-top:1px dashed var(--border)"><span class="muted" style="font-weight:700;font-size:11px">按需模板 (0日常开销):</span>${refBtns}<button class="btn ${harnessActiveId==='__compiled__'?'pri':''}" style="margin-left:auto;padding:4px 10px;font-size:11.5px" onclick="selectHarnessItem('__compiled__')">完整编译预览 (${lines}行)</button></div>`;
+
+  const activeMod = mods.find((m) => m.id === harnessActiveId);
+  const activeRef = refs.find((r) => r.id === harnessActiveId);
+  if (harnessActiveId === '__compiled__') {
+    $('harness-active-meta').innerHTML = '';
+    $('agents-md-editor').style.display = 'none';
+    $('agents-md-preview').style.display = 'block';
+    $('agents-md-preview').textContent = compiled;
+  } else if (activeMod) {
+    const on = hModEnabled[activeMod.id] !== false;
+    $('harness-active-meta').innerHTML = `<div class="row well" style="margin:0;flex-direction:row;flex-wrap:wrap"><div><strong>${esc(activeMod.title)}</strong> <span class="badge ${on?'b-ok':'b-muted'}">${on?'编入全局 AGENTS.md':'已暂停编入'}</span> <span class="muted mono" style="font-size:11px">~/.harness/modules/${esc(activeMod.file)}</span><div class="sub">${esc(activeMod.description)}</div></div><button class="btn" style="border-radius:999px" onclick="toggleHarnessMod('${activeMod.id}')">${on?'● 已启用（点击停用）':'○ 已停用（点击启用）'}</button></div>`;
+    $('agents-md-preview').style.display = 'none';
+    $('agents-md-editor').style.display = 'block';
+    $('agents-md-editor').value = hModDrafts[activeMod.id] ?? '';
+  } else if (activeRef) {
+    $('harness-active-meta').innerHTML = `<div class="well" style="margin:0;background:var(--sky-soft);border-color:rgba(56,189,248,0.3)"><div><strong>${esc(activeRef.title)}</strong> <span class="badge b-sky">渐进式按需加载</span> <span class="muted mono" style="font-size:11px">~/.harness/references/${esc(activeRef.id)}.md</span></div><div class="sub">${esc(activeRef.description)}</div></div>`;
+    $('agents-md-preview').style.display = 'none';
+    $('agents-md-editor').style.display = 'block';
+    $('agents-md-editor').value = hRefDrafts[activeRef.id] ?? '';
+  }
+}
+window.selectHarnessItem = (id) => { harnessActiveId = id; renderHarnessModules(); };
+window.toggleHarnessMod = (id) => { hModEnabled[id] = !(hModEnabled[id] !== false); renderHarnessModules(); };
+$('agents-md-editor').addEventListener('input', (e) => {
+  if ((stateHarness?.modules || []).some((m) => m.id === harnessActiveId)) hModDrafts[harnessActiveId] = e.target.value;
+  else if ((stateHarness?.references || []).some((r) => r.id === harnessActiveId)) hRefDrafts[harnessActiveId] = e.target.value;
+  renderHarnessModules();
+});
+async function loadHarness() {
+  const d = await (await fetch('/api/harness')).json();
+  stateHarness = d;
+  for (const m of d.modules || []) { hModDrafts[m.id] = m.content || ''; hModEnabled[m.id] = m.enabled !== false; }
+  for (const r of d.references || []) { hRefDrafts[r.id] = r.content || ''; }
+  $('rule-sync-pills').innerHTML = (d.syncReport?.rules || []).map((r) => `<span class="badge ${['ok','created','updated','replaced_with_symlink'].includes(r.action)?'b-ok':'b-warn'}">${esc(r.target.replace(/^\/Users\/[^/]+/,'~'))}</span>`).join('');
+  $('skills-grid').innerHTML = (d.syncReport?.allSkillsDiscovered || []).map((s) => `<div class="well" style="margin:0"><div class="row"><strong>${esc(s.name)}</strong><span class="badge ${s.isSymlink?'b-ok':'b-muted'}">${s.isSymlink?'SSOT':'Local'}</span></div><div class="sub">${esc((s.description||'').slice(0,78))}</div></div>`).join('');
+  renderHarnessModules();
+}
+$('btn-save-agents').addEventListener('click', async () => {
+  const modPayload = (stateHarness?.modules || []).map((m) => ({ id: m.id, enabled: hModEnabled[m.id] !== false, content: hModDrafts[m.id] ?? m.content ?? '' }));
+  const refPayload = (stateHarness?.references || []).map((r) => ({ id: r.id, content: hRefDrafts[r.id] ?? r.content ?? '' }));
+  const d = await (await fetch('/api/harness/modules', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ modules: modPayload, references: refPayload }) })).json();
+  if (d.ok) { toast(`已保存全部模块并编译 AGENTS.md（${d.budget?.totalLines || ''}行），已全端同步`); loadHarness(); }
+});
+$('btn-sync-only').addEventListener('click', async () => { await fetch('/api/harness/sync', { method: 'POST' }); toast('全端同步校验完成'); loadHarness(); });
+
+$('btn-refresh-all').addEventListener('click', async () => {
+  $('btn-refresh-all').disabled = true; $('rf-ico').classList.add('spin');
+  try {
+    const d = await (await fetch('/api/refresh-all', { method: 'POST' })).json();
+    if (d.quota) renderQuota(d.quota);
+    if (d.tokenAnalytics) renderTokens(d.tokenAnalytics);
+    if (d.cliAuth?.items) { for (const it of d.cliAuth.items) stateAuthMap[it.cliKey] = it; }
+    if (d.projectMap) renderProjectMapOnly(d.projectMap);
+    if (d.platformExtensions) stateExt = d.platformExtensions;
+    if (d.modelWhitelist) { applySyncFromWhitelist(d, false); renderWhitelist(); }
+    toast('已完成全平台自动校准与数据刷新');
+  } finally { $('btn-refresh-all').disabled = false; $('rf-ico').classList.remove('spin'); }
+});
+
+fetch('/api/quota').then((r) => r.json()).then(renderQuota);
+</script>
+</body>
+</html>

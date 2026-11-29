@@ -1,0 +1,143 @@
+{
+  "version": 2,
+  "updatedAt": null,
+  "notes": "管理多平台订阅多窗口配额与反浪费紧迫度；支持实时探测（CodexBar / oMLX / DSH cost-meter）与双窗口手工校准。首次启动时自动复制为本地 subscriptions.json。",
+  "subscriptions": [
+    {
+      "id": "antigravity-gemini",
+      "name": "Antigravity · Gemini Models",
+      "group": "Antigravity",
+      "providerIds": ["antigravity-cli"],
+      "modelMatch": ["gemini-4-neon", "gemini-4-carbon", "gemini-4-argon", "gemini-4-hydrogen", "gemini-3.8-flash", "gemini-pro-orchestrator"],
+      "category": "research-coding",
+      "source": "hybrid",
+      "billingCycle": "5h + weekly",
+      "monthlyCostUsd": 20,
+      "strengths": ["Gemini 系列", "超大上下文调研", "多模态原型设计"],
+      "cliCommand": "agy",
+      "manual": {
+        "remainingPercent": null,
+        "windowHours": 168,
+        "resetAt": null,
+        "windows": [
+          { "id": "weekly", "label": "Weekly limit", "remainingPercent": null, "windowHours": 168, "resetAt": null },
+          { "id": "5h", "label": "5h limit", "remainingPercent": null, "windowHours": 5, "resetAt": null }
+        ]
+      }
+    },
+    {
+      "id": "antigravity-claude",
+      "name": "Antigravity · Claude & GPT",
+      "group": "Antigravity",
+      "providerIds": ["antigravity-cli"],
+      "modelMatch": ["claude-opus-5-5", "claude-sonnet-5-5", "gpt-oss-120b"],
+      "category": "coding",
+      "source": "hybrid",
+      "billingCycle": "5h + weekly",
+      "monthlyCostUsd": 0,
+      "strengths": ["Claude Opus/Sonnet", "复杂架构编辑", "多模型协作"],
+      "cliCommand": "agy",
+      "manual": {
+        "remainingPercent": null,
+        "windowHours": 168,
+        "resetAt": null,
+        "windows": [
+          { "id": "weekly", "label": "Weekly limit", "remainingPercent": null, "windowHours": 168, "resetAt": null },
+          { "id": "5h", "label": "5h limit", "remainingPercent": null, "windowHours": 5, "resetAt": null }
+        ]
+      }
+    },
+    {
+      "id": "codex",
+      "name": "OpenAI Codex",
+      "group": "Codex",
+      "providerIds": ["codex-cli"],
+      "category": "coding",
+      "source": "codexbar-oauth",
+      "codexbarProvider": "codex",
+      "codexbarSource": "oauth",
+      "billingCycle": "5h + weekly",
+      "monthlyCostUsd": 20,
+      "strengths": ["复杂重构", "严谨调试", "自动化单测"],
+      "cliCommand": "codex",
+      "manual": { "remainingPercent": null, "windowHours": 168, "resetAt": null }
+    },
+    {
+      "id": "kiro",
+      "name": "AWS Kiro",
+      "group": "Kiro",
+      "providerIds": ["kiro-cli"],
+      "category": "spec-coding",
+      "source": "codexbar-cli",
+      "codexbarProvider": "kiro",
+      "codexbarSource": "cli",
+      "billingCycle": "monthly-credits",
+      "monthlyCostUsd": 20,
+      "strengths": ["Spec驱动开发", "Claude/GPT多模型池", "AWS生态"],
+      "cliCommand": "kiro-cli",
+      "manual": { "remainingPercent": null, "windowHours": 720, "resetAt": null }
+    },
+    {
+      "id": "deepseek",
+      "name": "DeepSeek Harness",
+      "group": "DeepSeek",
+      "providerIds": ["deepseek-official", "deepseek-account"],
+      "category": "harness-coding",
+      "source": "dsh-cost-meter",
+      "billingCycle": "payg-balance",
+      "monthlyCostUsd": 10,
+      "strengths": ["高性价比长程编码", "Cordis插件生态", "极速缓存命中"],
+      "cliCommand": "dsh",
+      "manual": { "remainingPercent": null, "windowHours": 720, "resetAt": null }
+    },
+    {
+      "id": "omlx",
+      "name": "oMLX Local (Apple Silicon)",
+      "group": "Local",
+      "providerIds": ["omlx-local"],
+      "category": "local-free",
+      "source": "omlx-local",
+      "billingCycle": "unlimited-local",
+      "monthlyCostUsd": 0,
+      "strengths": ["零成本隐私代码", "本地Diff初审Judge", "SSD分层KV极速TTFT"],
+      "cliCommand": "omlx",
+      "manual": { "remainingPercent": 100, "windowHours": 24, "resetAt": null }
+    },
+    {
+      "id": "claude",
+      "name": "Claude Code",
+      "group": "Claude",
+      "category": "coding",
+      "source": "hybrid",
+      "billingCycle": "5h + weekly",
+      "monthlyCostUsd": 20,
+      "strengths": ["架构设计", "复杂代码编辑", "长程代理"],
+      "cliCommand": "claude",
+      "manual": { "remainingPercent": null, "windowHours": 168, "resetAt": null }
+    },
+    {
+      "id": "workbuddy",
+      "name": "Tencent WorkBuddy / CodeBuddy",
+      "group": "WorkBuddy",
+      "category": "office-coding",
+      "source": "manual",
+      "billingCycle": "monthly",
+      "monthlyCostUsd": 15,
+      "strengths": ["中文业务文档", "企微/汇报协同", "多国产模型切换"],
+      "cliCommand": "codebuddy",
+      "manual": { "remainingPercent": null, "windowHours": 720, "resetAt": null }
+    },
+    {
+      "id": "devin",
+      "name": "Cognition Devin",
+      "group": "Devin",
+      "category": "cloud-async",
+      "source": "manual",
+      "billingCycle": "weekly-acu",
+      "monthlyCostUsd": 20,
+      "strengths": ["云端异步无人值守", "批量修CI", "跨模块迁移"],
+      "cliCommand": "devin",
+      "manual": { "remainingPercent": null, "windowHours": 168, "resetAt": null }
+    }
+  ]
+}
