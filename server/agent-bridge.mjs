@@ -210,7 +210,6 @@ function runSubprocess(bin, args, { cwd, env, timeoutMs = 180000 }) {
 
 export const AGENT_SPECS = [
   { id: 'omlx',        name: 'oMLX Local (Qwen3.8 27B)',    bin: 'omlx',      acp: false, protocol: 'openai-api',  role: '本地隐私/初审/零成本算力' },
-  { id: 'antigravity', name: 'Antigravity CLI (agy)',       bin: 'agy',       acp: true,  protocol: 'cli/acp',     role: 'Gemini/Claude 池全能工程代理' },
   { id: 'codex',       name: 'OpenAI Codex CLI',            bin: 'codex',     acp: true,  protocol: 'cli/acp',     role: '复杂重构与严谨单测' },
   { id: 'kiro',        name: 'AWS Kiro CLI',                bin: 'kiro-cli',  acp: true,  protocol: 'cli/acp',     role: 'Spec 驱动产品设计开发' },
   { id: 'claude',      name: 'Claude Code',                 bin: 'claude',    acp: true,  protocol: 'cli/acp',     role: '架构与复杂代码编辑' },
@@ -292,16 +291,7 @@ function buildCliCommandSpec(agent, { prompt, cwd, model, effort, streamJson = f
       break;
     case 'antigravity':
     case 'agy':
-      bin = resolveBin('agy') || path.join(HOME, '.gemini/bin/agy');
-      args = ['--dangerously-skip-permissions'];
-      if (streamJson) {
-        args.push('--output-format', 'stream-json');
-        parserMode = 'agy-ndjson';
-      }
-      if (model) args.push('--model', model);
-      if (effort) args.push('--effort', effort);
-      args.push(`--print=${prompt}`);
-      break;
+      throw new Error('Antigravity CLI 执行已按安全合规策略禁用（仅保留纯本地只读日志与手工配额统计），请直接使用官方 Antigravity 客户端。');
     case 'kiro':
       bin = resolveBin('kiro-cli');
       args = ['chat', '--no-interactive', '--trust-workspace', '--trust-all-tools'];
@@ -403,6 +393,9 @@ export async function dispatchToAgentStream({
   if (!effectivePrompt) throw new Error('prompt is required');
 
   const normAgent = String(agent || '').trim().toLowerCase();
+  if (normAgent === 'antigravity' || normAgent === 'agy') {
+    throw new Error('Antigravity CLI 执行已按安全合规策略禁用（仅保留纯本地只读日志与手工配额统计），请直接使用官方 Antigravity 客户端。');
+  }
   const effectiveCwd = cwd && fs.existsSync(cwd) ? cwd : HOME;
   const startedAt = Date.now();
   const speed = createSpeedTracker(startedAt);
@@ -678,14 +671,14 @@ export async function dispatchToAgentStream({
     return donePayload;
   }
 
-  // 3. Official Local CLIs (Antigravity, Codex, Kiro, Claude, WorkBuddy, OpenCode, Devin)
+  // 3. Official Local CLIs (Codex, Kiro, Claude, WorkBuddy, OpenCode, Devin)
   const tempImagePaths = writeTempImages(safeImages);
   const cliPrompt =
     tempImagePaths.length > 0
       ? `请读取并识别以下本地图片文件：${tempImagePaths.join(', ')}\n\n${effectivePrompt}`
       : effectivePrompt;
 
-  const useStreamJson = ['antigravity', 'agy', 'claude', 'workbuddy', 'codex'].includes(normAgent);
+  const useStreamJson = ['claude', 'workbuddy', 'codex'].includes(normAgent);
   const { bin, args, parserMode } = buildCliCommandSpec(normAgent, {
     prompt: cliPrompt,
     cwd: effectiveCwd,
@@ -736,30 +729,7 @@ export async function dispatchToAgentStream({
         if (!trimmed || !trimmed.startsWith('{')) return;
         try {
           const ev = JSON.parse(trimmed);
-          if (parserMode === 'agy-ndjson') {
-            // Verified Antigravity `agy --output-format stream-json` schema
-            if (ev.event === 'step_update' && ev.step_update) {
-              const su = ev.step_update;
-              if (su.thinking_delta) emitChunk('reasoning', su.thinking_delta);
-              if (su.text_delta) emitChunk('text', su.text_delta);
-              if (su.usage) {
-                exactUsage = {
-                  inputTokens: su.usage.input_tokens || 0,
-                  outputTokens: (su.usage.output_tokens || 0) + (su.usage.thinking_tokens || 0),
-                };
-              }
-            } else if (ev.event === 'result' && ev.result) {
-              if (!accumulatedText && typeof ev.result.response === 'string') {
-                emitChunk('text', ev.result.response);
-              }
-              if (ev.result.usage) {
-                exactUsage = {
-                  inputTokens: ev.result.usage.input_tokens || 0,
-                  outputTokens: (ev.result.usage.output_tokens || 0) + (ev.result.usage.thinking_tokens || 0),
-                };
-              }
-            }
-          } else if (parserMode === 'anthropic-ndjson') {
+          if (parserMode === 'anthropic-ndjson') {
             // Verified Claude Code & WorkBuddy/CodeBuddy `--output-format stream-json --include-partial-messages`
             if (ev.type === 'stream_event' && ev.event) {
               if (ev.event.type === 'content_block_delta') {

@@ -20,17 +20,6 @@
         "acpArgs": ["--profile", "acp"],
         "authRequired": false,
         "supportsStreaming": true
-      },
-      {
-        "id": "antigravity-agy",
-        "name": "Antigravity (agy)",
-        "description": "Google Antigravity CLI 官方 ACP 服务（Gemini/Claude 模型池）",
-        "connectionType": "stdio",
-        "cliCommand": "agy",
-        "defaultCliPath": "agy",
-        "acpArgs": ["acp"],
-        "authRequired": false,
-        "supportsStreaming": true
       }
     ],
     "settingsTabs": [

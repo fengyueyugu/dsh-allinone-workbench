@@ -21,7 +21,6 @@ export const ENABLED_MODELS_PATH = path.join(STATE_DIR, 'enabled-models.json');
 export const RECOMMENDED_PRESETS = {
   'deepseek-account': ['deepseek-flash', 'deepseek-v4-pro'],
   'deepseek-apikey': ['deepseek-flash', 'deepseek-v4-pro'],
-  antigravity: ['gemini-4-neon', 'gemini-4-carbon', 'gemini-3.8-flash', 'claude-opus-5-5', 'claude-sonnet-5-5'],
   codex: ['gpt-6.2-sol', 'gpt-6.2-astra', 'gpt-6.1-terra'],
   kiro: ['auto', 'claude-opus-5.5', 'claude-sonnet-5.5', 'claude-haiku-5.5', 'gpt-5.6-sol'],
   omlx: ['Qwen3.8-27B-oQ6', 'Inkling-2-Mini-oQ4e-mtp'],

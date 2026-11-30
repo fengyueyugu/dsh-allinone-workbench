@@ -431,7 +431,9 @@ export function getTokenAnalytics(daysRange = 14, force = false) {
   if (!force && memoHit && Date.now() - memoHit.at < ANALYTICS_MEMO_TTL_MS) {
     return memoHit.data;
   }
-  const platEnabled = (p) => isEngineEnabled(p, wlCfg);
+  // Antigravity is strictly local read-only transcript observability (zero CLI execution),
+  // so its local transcript stats remain visible even without an executable engine toggle.
+  const platEnabled = (p) => (p === 'antigravity' ? true : isEngineEnabled(p, wlCfg));
   const platformMap = new Map();
   const dailyMap = new Map();
   const modelMap = new Map();

@@ -3,7 +3,8 @@
  *
  * Combines ALL capabilities into a single DSH Cordis plugin:
  *   1. Native LlmAdapter extending DSH's bottom-right Model & Reasoning Effort selector
- *      with official local CLIs: Antigravity (`agy`), Codex (`codex`), Kiro (`kiro-cli`).
+ *      with official local CLIs: Codex (`codex`), Kiro (`kiro-cli`).
+ *      (Antigravity is strictly read-only local transcript telemetry — zero `agy` invocation.)
  *   2. Zero-fork live Provider & Model Whitelist filtering on `ctx.llm` covering BOTH
  *      built-in DSH providers (`deepseek-account`, `deepseek-official`, `omlx-local`) AND
  *      CLI providers, plus exact DSH-spec normalized `usage` buckets for all 3 CLIs.
@@ -51,8 +52,6 @@ export const inject = ['llm'];
 const HUB_URL = process.env.WORKBENCH_HUB_URL || 'http://127.0.0.1:4310';
 
 const CLI_ALIASES = {
-  agy: 'antigravity',
-  antigravity: 'antigravity',
   codex: 'codex',
   kiro: 'kiro',
 };
@@ -398,7 +397,7 @@ class OfficialCliLlmAdapter {
 //
 // Filters DSH's native bottom-right model selector in real time for BOTH
 // built-in providers (`deepseek-account`, `deepseek-official`, `omlx-local`,
-// `mlx-local`) AND our CLI providers (`antigravity-cli`, `codex-cli`, `kiro-cli`).
+// `mlx-local`) AND our CLI providers (`codex-cli`, `kiro-cli`).
 // Cleanly restores original methods on plugin dispose.
 //
 // IMPORTANT: Never append `request/context` on `model/selection` outside an
@@ -418,7 +417,6 @@ function installLiveProviderWhitelistFilter(ctx) {
     if (p === 'deepseek-account') return 'deepseek-account';
     if (p === 'deepseek-official') return 'deepseek-apikey';
     if (p === 'omlx-local' || p === 'mlx-local') return 'omlx';
-    if (p === 'antigravity-cli') return 'antigravity';
     if (p === 'codex-cli') return 'codex';
     if (p === 'kiro-cli') return 'kiro';
     return normalizeEngineKey(p);
@@ -426,10 +424,15 @@ function installLiveProviderWhitelistFilter(ctx) {
 
   llm.listProviders = () => {
     const all = origListProviders();
-    return all.filter((entry) => isEngineEnabled(mapProviderToEngineKey(entry?.id)));
+    return all.filter((entry) => {
+      const id = String(entry?.id || '').toLowerCase();
+      if (id === 'antigravity-cli') return false;
+      return isEngineEnabled(mapProviderToEngineKey(id));
+    });
   };
 
   llm.listModels = async (providerId) => {
+    if (String(providerId || '').toLowerCase() === 'antigravity-cli') return [];
     const engineKey = mapProviderToEngineKey(providerId);
     if (!isEngineEnabled(engineKey)) return [];
     const models = await origListModels(providerId);
@@ -486,18 +489,25 @@ async function runCliLoginCommand(invocation) {
         const icon = item.loggedIn ? '✅' : '⚠️';
         lines.push(`- ${icon} **${item.displayName}**：${item.loggedIn ? item.accountLabel : '未登录'}（官方命令：\`${item.officialLoginCmd}\`）`);
       }
-      lines.push('', '一键拉起浏览器官方登录：`/cli-login codex` · `/cli-login kiro` · `/cli-login antigravity`');
+      lines.push('', '一键拉起浏览器官方登录：`/cli-login codex` · `/cli-login kiro`');
       return { kind: 'success', text: lines.join('\n') };
     } catch (err) {
       return { kind: 'error', text: `无法连接本地 Workbench Hub (${HUB_URL}): ${err.message || err}` };
     }
   }
 
+  if (raw === 'antigravity' || raw === 'agy') {
+    return {
+      kind: 'error',
+      text: 'Antigravity CLI 执行已按安全合规策略移除（仅保留 Token 大屏与配额台账的纯本地只读统计），请直接使用官方 Antigravity 客户端登录和对话。',
+    };
+  }
+
   const cliKey = CLI_ALIASES[raw];
   if (!cliKey) {
     return {
       kind: 'error',
-      text: `不支持的 CLI 名称 \`${raw}\`。可选：\`/cli-login antigravity\`、\`/cli-login codex\`、\`/cli-login kiro\`。`,
+      text: `不支持的 CLI 名称 \`${raw}\`。可选：\`/cli-login codex\`、\`/cli-login kiro\`。`,
     };
   }
 
@@ -534,8 +544,8 @@ function registerHelperCommands(ctx) {
       () =>
         cmdCtx.commands.register({
           name: 'cli-login',
-          description: '检查 Antigravity / Codex / Kiro 官方 CLI 登录态，或一键拉起官方网页登录',
-          input: { hint: '[antigravity|codex|kiro]' },
+          description: '检查 Codex / Kiro 官方 CLI 登录态，或一键拉起官方网页登录',
+          input: { hint: '[codex|kiro]' },
           handler: (invocation) => runCliLoginCommand(invocation),
         }),
       'allinone-workbench: /cli-login'

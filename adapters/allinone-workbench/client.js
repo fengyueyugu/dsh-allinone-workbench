@@ -3504,8 +3504,8 @@ window.__ModuleLoader__.load({
         const workspaces = projectMap?.dshWorkspaces || [];
         const mappings = projectMap?.mappings || {};
         const thirdParty = projectMap?.thirdParty || {};
-        const cliMetaLabels = { antigravity: 'Antigravity (CLI)', codex: 'Codex (CLI)', kiro: 'Kiro (CLI)' };
-        const cliKeys = ['antigravity', 'codex', 'kiro'].filter((k) => whitelistData?.enabledEngines?.[k] !== false);
+        const cliMetaLabels = { codex: 'Codex (CLI)', kiro: 'Kiro (CLI)' };
+        const cliKeys = ['codex', 'kiro'].filter((k) => whitelistData?.enabledEngines?.[k] !== false);
 
         return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '18px' } },
           h('div', { style: cardBox },
@@ -3522,7 +3522,7 @@ window.__ModuleLoader__.load({
               )
             ),
             cliKeys.length === 0
-              ? h('div', { style: { padding: '24px 0', textAlign: 'center', color: T.muted, fontSize: '12.5px' } }, 'Antigravity / Codex / Kiro 均已在「模型管理」中关闭')
+              ? h('div', { style: { padding: '24px 0', textAlign: 'center', color: T.muted, fontSize: '12.5px' } }, 'Codex / Kiro 均已在「模型管理」中关闭')
               : h('div', { className: 'aow-scroll', style: { overflowX: 'auto' } },
               h('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: '12px' } },
                 h('thead', null,

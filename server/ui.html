@@ -1125,11 +1125,11 @@ async function loadWhitelist(force) {
 // Workspace Auto-Mapping Matrix (账号状态已合并至「模型管理」)
 function renderProjectMapOnly(map) {
   stateMap = map;
-  const labels = { antigravity: 'Antigravity (CLI)', codex: 'Codex (CLI)', kiro: 'Kiro (CLI)' };
-  const cliKeys = ['antigravity', 'codex', 'kiro'].filter((k) => stateWl?.enabledEngines?.[k] !== false);
+  const labels = { codex: 'Codex (CLI)', kiro: 'Kiro (CLI)' };
+  const cliKeys = ['codex', 'kiro'].filter((k) => stateWl?.enabledEngines?.[k] !== false);
   $('project-map-thead').innerHTML = `<tr><th>DSH Workspace</th>${cliKeys.map((ck) => `<th>${labels[ck]}</th>`).join('')}</tr>`;
   $('project-map-tbody').innerHTML = cliKeys.length === 0
-    ? '<tr><td class="muted" style="text-align:center;padding:20px">Antigravity / Codex / Kiro 均已在「模型管理」中关闭</td></tr>'
+    ? '<tr><td class="muted" style="text-align:center;padding:20px">Codex / Kiro 均已在「模型管理」中关闭</td></tr>'
     : (map.dshWorkspaces || []).map((ws) => {
     const rowM = (map.mappings || {})[ws.normalizedPath] || {};
     const cells = cliKeys.map((ck) => {

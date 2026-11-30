@@ -47,7 +47,6 @@ import { getAllPlatformExtensions } from './platform-extensions-engine.mjs';
 import { getHarnessModulesState, saveHarnessModulesBatch } from './harness-modules-engine.mjs';
 import {
   getAllDispatchModels,
-  resolveCliModelArg,
 } from '../adapters/allinone-workbench/catalog.js';
 
 const execFileAsync = promisify(execFile);
@@ -319,11 +318,15 @@ function createRequestHandler(host, port, dshHostBridge = null) {
 
     if (req.method === 'POST' && pathname === '/api/dispatch') {
       const body = await readBody(req);
-      let effectiveModel = body.model || '';
-      const effectiveEffort = body.effort || '';
-      if ((body.agent === 'antigravity' || body.agent === 'agy') && effectiveModel) {
-        effectiveModel = await resolveCliModelArg('antigravity-cli', effectiveModel, effectiveEffort);
+      const rawAgent = String(body.agent || '').trim().toLowerCase();
+      if (rawAgent === 'antigravity' || rawAgent === 'agy') {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'Antigravity CLI 执行已按安全合规策略禁用（仅保留纯本地只读日志与手工配额统计），请直接使用官方 Antigravity 客户端。',
+        });
       }
+      const effectiveModel = body.model || '';
+      const effectiveEffort = body.effort || '';
       const result = await dispatchToAgent({
         agent: body.agent,
         prompt: body.prompt,
@@ -337,7 +340,7 @@ function createRequestHandler(host, port, dshHostBridge = null) {
         const estOut = Math.max(1, Math.ceil(String(result.output || '').length / 3.5));
         appendTelemetryRecord({
           source: 'dispatch',
-          platform: body.agent === 'agy' ? 'antigravity' : body.agent,
+          platform: body.agent,
           provider: `${body.agent}-cli`,
           model: effectiveModel || result.model || 'default',
           effort: effectiveEffort || null,
@@ -352,11 +355,14 @@ function createRequestHandler(host, port, dshHostBridge = null) {
 
     if (req.method === 'POST' && pathname === '/api/dispatch/stream') {
       const body = await readBody(req);
-      let effectiveModel = body.model || '';
+      const effectiveModel = body.model || '';
       const effectiveEffort = body.effort || '';
       const rawAgent = String(body.agent || '').trim().toLowerCase();
-      if ((rawAgent === 'antigravity' || rawAgent === 'agy') && effectiveModel) {
-        effectiveModel = await resolveCliModelArg('antigravity-cli', effectiveModel, effectiveEffort);
+      if (rawAgent === 'antigravity' || rawAgent === 'agy') {
+        return sendJson(res, 403, {
+          ok: false,
+          error: 'Antigravity CLI 执行已按安全合规策略禁用（仅保留纯本地只读日志与手工配额统计），请直接使用官方 Antigravity 客户端。',
+        });
       }
 
       res.writeHead(200, {
@@ -396,9 +402,7 @@ function createRequestHandler(host, port, dshHostBridge = null) {
         finished = true;
         if (result && rawAgent !== 'omlx') {
           const plat =
-            rawAgent === 'agy' ? 'antigravity'
-              : rawAgent === 'deepseek-apikey' || rawAgent === 'deepseek-account' ? 'deepseek'
-                : rawAgent;
+            rawAgent === 'deepseek-apikey' || rawAgent === 'deepseek-account' ? 'deepseek' : rawAgent;
           appendTelemetryRecord({
             source: 'model-test',
             platform: plat,
@@ -522,7 +526,6 @@ function createRequestHandler(host, port, dshHostBridge = null) {
         mode: body.mode || 'user-mapped',
         targetPath: body.targetPath,
         targetName: body.targetName,
-        agyProjectId: body.agyProjectId,
         persist: body.persist !== false,
       });
       return sendJson(res, 200, { ok: true, mapping });
@@ -635,7 +638,6 @@ function createRequestHandler(host, port, dshHostBridge = null) {
         mode,
         targetPath: body.targetPath || pending.payload.dshPath,
         targetName: body.targetName || pending.payload.dshTitle,
-        agyProjectId: body.agyProjectId,
         persist: body.persist !== false,
       });
 

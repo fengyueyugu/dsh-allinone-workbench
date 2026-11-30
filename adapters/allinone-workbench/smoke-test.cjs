@@ -182,7 +182,7 @@ async function main() {
   const healthJson = await healthRes.json();
   assert.equal(healthJson.mode, 'dsh-embedded');
 
-  // Verify single-engine & all-10-engine auth endpoints (zero raw secrets leaked!)
+  // Verify single-engine & all-9-engine auth endpoints (zero raw secrets leaked; zero Antigravity CLI probe!)
   const singleAuthRes = await fetch('http://127.0.0.1:4399/api/cli-auth?engine=deepseek-apikey');
   assert.equal(singleAuthRes.status, 200);
   const singleAuthJson = await singleAuthRes.json();
@@ -193,15 +193,37 @@ async function main() {
   const allAuthRes = await fetch('http://127.0.0.1:4399/api/cli-auth?all=1');
   assert.equal(allAuthRes.status, 200);
   const allAuthJson = await allAuthRes.json();
-  assert.equal(allAuthJson.items.length, 10, `All 10 engines must support auth status check, got ${allAuthJson.items.length}`);
+  assert.equal(allAuthJson.items.length, 9, `All 9 executable engines must support auth status check, got ${allAuthJson.items.length}`);
+  assert.ok(!allAuthJson.items.some((x) => x.engineKey === 'antigravity'), 'Antigravity must NOT be probed via agy CLI');
   assert.ok(!/sk-[a-zA-Z0-9]{16,}|sk-ant-[a-zA-Z0-9_-]{16,}/.test(JSON.stringify(allAuthJson)), 'All-engine auth API must never leak raw secrets');
 
-  assert.deepEqual(adapterProviders, ['antigravity-cli', 'codex-cli', 'kiro-cli']);
+  // Strict ToS Compliance Guards: Antigravity CLI execution MUST be blocked everywhere
+  const blockDispatchRes = await fetch('http://127.0.0.1:4399/api/dispatch', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ agent: 'antigravity', prompt: 'hello' }),
+  });
+  assert.equal(blockDispatchRes.status, 403, 'POST /api/dispatch must reject antigravity with 403');
+  const blockStreamRes = await fetch('http://127.0.0.1:4399/api/dispatch/stream', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ agent: 'agy', prompt: 'hello' }),
+  });
+  assert.equal(blockStreamRes.status, 403, 'POST /api/dispatch/stream must reject agy with 403');
+  assert.throws(
+    () => runners.buildCliCommand({ cliKey: 'antigravity', cliModelArg: 'gemini-4-neon', prompt: 'hi', targetPath: '/tmp' }),
+    /合规策略禁用/,
+    'cli-runners.buildCliCommand must refuse to build agy commands'
+  );
+  const aionExtRaw = fs.readFileSync(path.resolve(pkgDir, '../aionui-workbench-ext/aion-extension.json'), 'utf8');
+  assert.ok(!/"cliCommand"\s*:\s*"agy"/i.test(aionExtRaw) && !/antigravity-agy/i.test(aionExtRaw), 'AionUi extension must not register agy acp');
+
+  assert.deepEqual(adapterProviders, ['codex-cli', 'kiro-cli']);
   assert.deepEqual(cmds.sort(), ['cli-login', 'quota']);
   // Critical safety guard: NEVER subscribe to session/event to append request/context outside an open turn!
   assert.equal(sessionListeners.length, 0, 'Host plugin must NOT attach session/event hooks that risk SessionFormatError');
 
-  // Verify live ctx.llm provider/model filtering for DeepSeek Account vs API Key (non-destructive)
+  // Verify live ctx.llm provider/model filtering (including forced hiding of antigravity-cli)
   const hadWlEarly = fs.existsSync(whitelist.ENABLED_MODELS_PATH);
   const prevWlEarly = hadWlEarly ? fs.readFileSync(whitelist.ENABLED_MODELS_PATH, 'utf8') : null;
   try {
@@ -210,8 +232,11 @@ async function main() {
       { 'deepseek-apikey': true, 'deepseek-account': false }
     );
     const liveProviderIds = mockLlm.listProviders().map((p) => p.id);
+    assert.ok(!liveProviderIds.includes('antigravity-cli'), 'antigravity-cli must NEVER appear in DSH listProviders()');
     assert.ok(!liveProviderIds.includes('deepseek-account'), 'Disabled deepseek-account must be hidden from DSH listProviders()');
     assert.ok(liveProviderIds.includes('deepseek-official'), 'Enabled deepseek-apikey (deepseek-official) must remain in DSH listProviders()');
+    const agyModels = await mockLlm.listModels('antigravity-cli');
+    assert.equal(agyModels.length, 0, 'antigravity-cli must always return 0 models');
     const accModels = await mockLlm.listModels('deepseek-account');
     assert.equal(accModels.length, 0, 'Disabled deepseek-account must return 0 models');
     const apiModels = await mockLlm.listModels('deepseek-official');
@@ -307,7 +332,7 @@ async function main() {
   const dispatchCat = await catalog.getAllDispatchModels(false, { includeDisabled: true });
   assert.equal(dispatchCat.engines['deepseek-apikey'].models.length, 2, 'deepseek-apikey must expose 2 official DeepSeek models');
   assert.equal(dispatchCat.engines['deepseek-account'].models.length, 2, 'deepseek-account must expose 2 official DeepSeek models');
-  assert.ok(dispatchCat.engines.antigravity.models.length >= 5);
+  assert.equal(dispatchCat.engines.antigravity, undefined, 'Antigravity must NOT be registered as an executable dispatch engine');
   assert.ok(dispatchCat.engines.codex.models.length >= 2);
   assert.ok(dispatchCat.engines.kiro.models.length >= 5);
   assert.ok(dispatchCat.engines.devin.models.length >= 1, `Devin must expose models, got ${dispatchCat.engines.devin.models.length}`);

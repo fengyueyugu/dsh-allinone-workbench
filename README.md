@@ -1,7 +1,7 @@
 # All-in-One Workbench for DeepSeek Harness (`dsh-allinone-workbench`)
 
 > **树外解耦、零 Fork、抗上游升级**的 DeepSeek Harness 多模型统一工作台插件 + 本地控制面。  
-> 将 **10 大模型引擎**（DeepSeek API Key / 账号 · Apple Silicon oMLX · Antigravity · OpenAI Codex · AWS Kiro · Claude Code · Tencent WorkBuddy / CodeBuddy · OpenCode · Cognition Devin）的**实时配额监测、全平台 Token 大屏、模型白名单与鉴权管理、全模态在线测速实验室、跨 CLI 工作目录自动对齐、模块化全局 Harness 规则**融为一体。
+> 将 **9 大可执行模型引擎**（DeepSeek API Key / 账号 · Apple Silicon oMLX · OpenAI Codex · AWS Kiro · Claude Code · Tencent WorkBuddy / CodeBuddy · OpenCode · Cognition Devin）的**实时配额监测、全平台 Token 大屏、模型白名单与鉴权管理、全模态在线测速实验室、跨 CLI 工作目录自动对齐、模块化全局 Harness 规则**融为一体；对 **Antigravity** 严格采取**纯本地只读统计**策略（仅读取本地 transcript 日志与手工配额台账，**零 `agy` 子进程调用、零 `~/.gemini/projects.json` 写入**，杜绝第三方宿主触发 ToS 风控风险）。
 
 ---
 
@@ -9,12 +9,12 @@
 
 ### 1. 浅色毛玻璃一体化工作台（5 大核心视图）
 - **配额总览**：实时探测各订阅平台与本机 oMLX 状态，内置「反浪费紧迫度评分」与多窗口环形进度条，自动推荐最应优先消耗的平台；在 DSH 对话框模型菜单中内置 `View Usage` 快捷悬浮卡。
-- **Token 大屏**：自动聚合本机 DeepSeek Harness、Antigravity、Codex、Kiro 与 oMLX 的真实 Token 消耗、每日堆叠趋势、平台占比环形图、缓存命中率与模型消耗排行榜。
+- **Token 大屏**：自动聚合本机 DeepSeek Harness、Antigravity（纯本地 transcript 只读解析）、Codex、Kiro 与 oMLX 的真实 Token 消耗、每日堆叠趋势、平台占比环形图、缓存命中率与模型消耗排行榜。
 - **模型管理（平台开关 · 账号鉴权 · 白名单 · 全模态在线测试 · 扩展镜像）**：
   - **总开关级联控制**：单个平台关闭后，自动从配额卡片、Token 统计、目录映射及 DSH 模型下拉列表中联动隐藏；随时重新开启即刻恢复。
-  - **全 10 引擎登录状态与 API Key 热配置**：切换引擎自动检测本机登录状态，支持一键拉起官方浏览器 OAuth 登录（返回窗口自动刷新状态），以及对支持 API Key 的引擎直接热更新本机官方配置文件（`0600` 权限，界面与日志永不明文回显）。
+  - **全 9 引擎登录状态与 API Key 热配置**：切换引擎自动检测本机登录状态，支持一键拉起官方浏览器 OAuth 登录（返回窗口自动刷新状态），以及对支持 API Key 的引擎直接热更新本机官方配置文件（`0600` 权限，界面与日志永不明文回显）。
   - **平台扩展只读镜像**：实时读取对应平台本机已安装的 `Plugins`、`Skills` 与 `MCP Servers`。
-- **项目目录配置**：自动扫描 DSH Workspaces 与 Antigravity / Codex / Kiro 本地项目，精确同目录自动绑定，支持手动覆盖与一键重新对齐。
+- **项目目录配置**：自动扫描 DSH Workspaces 与 Codex / Kiro 本地项目，精确同目录自动绑定，支持手动覆盖与一键重新对齐。
 - **Harness 规则**：遵循 `agentsmd/agents.md` 渐进式披露规范的模块化 `AGENTS.md` 编辑器（5 个可独立启停常驻模块 + 2 份按需加载规范模板），一键编译并同步至多端 AI CLI。
 
 ### 2. 全模态模型测试侧滑实验室（固定面板 · Markdown 富文本渲染 · 动态 `tok/s`）
@@ -40,8 +40,9 @@
 - **Node.js >= 20**（零外部 npm 依赖，纯 Node 原生标准库运行）
 - **可选本地模型与官方 CLI**（按需安装，未安装的引擎可在「模型管理」中直接关闭）：
   - `oMLX`（自动读取 `~/.omlx/settings.json` 中的端口与 API Key，或通过 `OMLX_BASE_URL` 覆盖）
-  - `agy`（Antigravity CLI）、`codex`（OpenAI Codex CLI）、`kiro-cli`（AWS Kiro CLI）、`claude`（Claude Code CLI）、`codebuddy`（WorkBuddy / CodeBuddy CLI）、`opencode`（OpenCode CLI）、`devin`（Devin CLI）
+  - `codex`（OpenAI Codex CLI）、`kiro-cli`（AWS Kiro CLI）、`claude`（Claude Code CLI）、`codebuddy`（WorkBuddy / CodeBuddy CLI）、`opencode`（OpenCode CLI）、`devin`（Devin CLI）
   - `codexbar`（可选，用于实时读取 Codex / Kiro 订阅余量）
+  - **关于 Antigravity**：为严格遵守 Google Antigravity ToS（Clause 6）避免第三方宿主调用风险，本插件**绝不调用 `agy` CLI 或修改 `~/.gemini/projects.json`**，仅在「Token 大屏」与「配额总览」提供纯本地只读统计；日常使用 Gemini / Antigravity 模型请直接使用官方 Antigravity 客户端。
 
 ---
 
@@ -74,7 +75,7 @@ dsh-allinone-workbench/
 │   ├── allinone-workbench/          # DeepSeek Harness 统一插件（host + client + LlmAdapter）
 │   │   ├── index.js                 # DSH 宿主插件入口（动态白名单过滤 + 嵌入式 Hub + CLI LlmAdapter）
 │   │   ├── client.js                # 浅色毛玻璃工作台 UI + 全模态测试侧滑 + Markdown 渲染器
-│   │   ├── catalog.js               # 全 10 引擎模型目录与模态自动发现
+│   │   ├── catalog.js               # 全 9 引擎模型目录与模态自动发现
 │   │   ├── cli-runners.js           # 官方 CLI 流式调用器与 DSH Token 计量归一化
 │   │   ├── context-bridge.js        # 跨模型会话上下文桥接与本地 oMLX 摘要压缩
 │   │   ├── cordis.patch.yml         # DSH Cordis 声明式注册补丁
@@ -83,8 +84,8 @@ dsh-allinone-workbench/
 ├── server/                          # 零依赖 Node.js 控制面与引擎层
 │   ├── web-server.mjs               # 本地 HTTP / SSE 控制面（仅监听 127.0.0.1）
 │   ├── ui.html                      # 独立零外链 Web 控制面（与 DSH 插件功能完全对齐）
-│   ├── agent-bridge.mjs             # 全引擎合规直连与多模态（Chat/OCR/Vision/Image/TTS/ASR/Embedding）测试桥
-│   ├── project-map-engine.mjs       # 全 10 引擎登录鉴权检测、浏览器登录拉起、API Key 安全写入与目录映射
+│   ├── agent-bridge.mjs             # 全引擎直连与多模态（Chat/OCR/Vision/Image/TTS/ASR/Embedding）测试桥
+│   ├── project-map-engine.mjs       # 全 9 引擎登录鉴权检测、浏览器登录拉起、API Key 安全写入与目录映射
 │   ├── quota-engine.mjs             # 多平台配额探测（oMLX / CodexBar / DSH cost-meter）与紧迫度算法
 │   ├── model-whitelist-engine.mjs   # 平台总开关与模型白名单持久化引擎
 │   ├── token-analytics-engine.mjs   # 跨平台本地 Token 消耗日志聚合分析

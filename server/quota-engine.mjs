@@ -303,7 +303,12 @@ const lastLiveProviderData = new Map();
 function applyEnabledEngineFilter(rawSnap) {
   if (!rawSnap) return rawSnap;
   const wlCfg = loadEnabledModelsConfig();
-  const enabledItems = (rawSnap.items || []).filter((it) => isEngineEnabled(normalizeEngineKey(it.id), wlCfg));
+  const enabledItems = (rawSnap.items || []).filter((it) => {
+    const normKey = normalizeEngineKey(it.id);
+    // Antigravity is strictly local read-only manual quota tracking (no executable toggle in Model Management)
+    if (normKey === 'antigravity') return true;
+    return isEngineEnabled(normKey, wlCfg);
+  });
   const burnCandidates = enabledItems
     .filter((i) => i.id !== 'omlx' && i.remainingPercent !== null && i.remainingPercent >= 15)
     .sort((a, b) => (b.urgency ?? 0) - (a.urgency ?? 0));
@@ -515,7 +520,7 @@ export async function refreshQuotaSnapshot() {
       isAutoLive
         ? null
         : sub.id.startsWith('antigravity')
-          ? 'Antigravity 官方 CLI 暂未开放额度查询接口（仅此情况允许手动补录）'
+          ? 'Antigravity 处于纯本地只读统计模式（零 CLI 探测），仅支持手工校准官方客户端余量'
           : sub.id === 'claude'
             ? '未检测到 Claude 官方 OAuth 凭证（运行 `claude` 登录后即可自动同步）'
             : sub.id === 'devin'
@@ -631,10 +636,7 @@ export async function autoCalibrateProvider(id = 'all') {
     const res = await runCodexBar('devin', 'auto', 7000);
     probeNote = res.ok ? '已从 Devin 会话自动同步' : `暂无法自动获取：${res.error || '未检测到 Devin 浏览器会话'}`;
   } else if (id.startsWith('antigravity')) {
-    const res = await runCodexBar('antigravity', 'auto', 7000);
-    probeNote = res.ok
-      ? '已从 Antigravity 自动同步'
-      : 'Antigravity 官方 CLI 暂未暴露额度查询接口，保留当前校准值（仅在无法自动获取时支持手动补录）';
+    probeNote = 'Antigravity 已配置为纯本地只读统计模式（不执行外部 CLI/进程探测），请直接手动记录官方客户端余额';
   }
 
   const snapshot = await getQuotaSnapshot(true);

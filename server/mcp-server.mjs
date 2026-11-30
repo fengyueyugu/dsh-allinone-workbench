@@ -45,17 +45,17 @@ const TOOLS = [
   },
   {
     name: 'list_available_agents',
-    description: '探测本机已安装且可用的官方 AI CLI / ACP 客户端（Codex/Claude/Gemini/Kiro/WorkBuddy/DSH/OpenCode/Devin）及本地 oMLX 模型列表。',
+    description: '探测本机已安装且可用的官方 AI CLI / ACP 客户端（Codex/Claude/Kiro/WorkBuddy/DSH/OpenCode/Devin）及本地 oMLX 模型列表（Antigravity 仅保留纯本地只读统计，不提供外部 CLI 调用）。',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'delegate_external_agent',
-    description: '合规通过官方 CLI 或本地 oMLX 派发子任务（100% 官方通道，零反代封号风险）。可让 DeepSeek Harness 直接调用 Codex / Kiro / WorkBuddy / Claude / Gemini / OpenCode / 本地 Qwen3.8 协同作业。',
+    description: '通过官方 CLI 或本地 oMLX 派发子任务。可让 DeepSeek Harness 调用 Codex / Kiro / WorkBuddy / Claude / OpenCode / 本地 Qwen3.8 协同作业（Antigravity CLI 执行已按合规策略禁用）。',
     inputSchema: {
       type: 'object',
       required: ['agent', 'prompt'],
       properties: {
-        agent: { type: 'string', enum: ['omlx', 'codex', 'antigravity', 'claude', 'gemini', 'kiro', 'workbuddy', 'opencode'] },
+        agent: { type: 'string', enum: ['omlx', 'codex', 'claude', 'kiro', 'workbuddy', 'opencode'] },
         prompt: { type: 'string', description: '要派发执行的完整提示词/任务说明' },
         cwd: { type: 'string', description: '目标工作目录绝对路径（可选）' },
         model: { type: 'string', description: '可选模型 ID（如 omlx 的 Qwen3.8-27B-oQ6 或 Inkling-2-Mini-oQ4e-mtp）' },

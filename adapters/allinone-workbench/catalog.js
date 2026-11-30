@@ -21,11 +21,6 @@ const DEVIN_BIN = fs.existsSync(path.join(HOME, '.local', 'bin', 'devin'))
   : 'devin';
 
 export const PROVIDERS = {
-  'antigravity-cli': {
-    id: 'antigravity-cli',
-    cliKey: 'antigravity',
-    name: 'Antigravity (CLI)',
-  },
   'codex-cli': {
     id: 'codex-cli',
     cliKey: 'codex',
@@ -73,117 +68,12 @@ function stripAnsi(str) {
   return String(str || '').replace(/\x1B\[[0-9;]*[a-zA-Z]/g, '').replace(/\r/g, '\n');
 }
 
-// ============================================================================
-// 1. Antigravity (`agy models`)
-// ============================================================================
-const FALLBACK_AGY_MODELS = [
-  {
-    id: 'gemini-4-neon',
-    name: 'Gemini 4 Neon',
-    contextWindow: 1048576,
-    efforts: ['low', 'medium', 'high', 'xhigh'],
-    defaultEffort: 'high',
-    variantMap: { low: 'gemini-4-neon-low', medium: 'gemini-4-neon-medium', high: 'gemini-4-neon-high', xhigh: 'gemini-4-neon-xhigh' },
-  },
-  {
-    id: 'gemini-4-carbon',
-    name: 'Gemini 4 Carbon',
-    contextWindow: 1048576,
-    efforts: ['low', 'medium', 'high'],
-    defaultEffort: 'high',
-    variantMap: { low: 'gemini-4-carbon-low', medium: 'gemini-4-carbon-medium', high: 'gemini-4-carbon-high' },
-  },
-  {
-    id: 'gemini-3.8-flash',
-    name: 'Gemini 3.8 Flash',
-    contextWindow: 1048576,
-    efforts: ['low', 'medium', 'high'],
-    defaultEffort: 'medium',
-    variantMap: { low: 'gemini-3.8-flash-low', medium: 'gemini-3.8-flash-medium', high: 'gemini-3.8-flash-high' },
-  },
-  {
-    id: 'claude-opus-5-5',
-    name: 'Claude Opus 5.5',
-    contextWindow: 1000000,
-    efforts: ['low', 'medium', 'high'],
-    defaultEffort: 'high',
-    variantMap: { low: 'claude-opus-5-5-low', medium: 'claude-opus-5-5-medium', high: 'claude-opus-5-5-high' },
-  },
-  {
-    id: 'claude-sonnet-5-5',
-    name: 'Claude Sonnet 5.5',
-    contextWindow: 1000000,
-    efforts: ['low', 'medium', 'high'],
-    defaultEffort: 'medium',
-    variantMap: { low: 'claude-sonnet-5-5-low', medium: 'claude-sonnet-5-5-medium', high: 'claude-sonnet-5-5-high' },
-  },
-];
-
-export function parseAgyModelsOutput(rawOutput) {
-  const clean = stripAnsi(rawOutput);
-  const lines = clean.split('\n').map((l) => l.trim()).filter(Boolean);
-  const grouped = new Map();
-  const effortSuffixRe = /^(.*)-(low|medium|high|xhigh|max)$/i;
-
-  for (const line of lines) {
-    const m = /^([a-z0-9][a-z0-9._-]+)(?:\t+|\s{2,})(.+)$/i.exec(line);
-    if (!m) continue;
-    const rawId = m[1].trim();
-    const rawLabel = m[2].trim();
-    const sm = effortSuffixRe.exec(rawId);
-    if (sm) {
-      const baseId = sm[1];
-      const eff = sm[2].toLowerCase();
-      const baseLabel = rawLabel.replace(/\s*\((Low|Medium|High|XHigh|Max)\)\s*$/i, '').trim() || baseId;
-      let entry = grouped.get(baseId);
-      if (!entry) {
-        entry = {
-          id: baseId,
-          name: baseLabel,
-          description: `Antigravity 官方 CLI · ${baseLabel}`,
-          contextWindow: baseId.startsWith('claude-') ? 1000000 : 1048576,
-          efforts: [],
-          variantMap: {},
-        };
-        grouped.set(baseId, entry);
-      }
-      if (!entry.efforts.includes(eff)) entry.efforts.push(eff);
-      entry.variantMap[eff] = rawId;
-    } else if (!grouped.has(rawId)) {
-      grouped.set(rawId, {
-        id: rawId,
-        name: rawLabel,
-        description: `Antigravity 官方 CLI · ${rawLabel}`,
-        contextWindow: 1048576,
-        efforts: ['low', 'medium', 'high', 'xhigh'],
-        variantMap: {},
-      });
-    }
-  }
-
-  const out = [];
-  for (const item of grouped.values()) {
-    const sorted = [...item.efforts].sort((a, b) => EFFORT_ORDER.indexOf(a) - EFFORT_ORDER.indexOf(b));
-    const defaultEffort = sorted.includes('high') ? 'high' : sorted.includes('medium') ? 'medium' : sorted[0] || 'medium';
-    out.push({ ...item, efforts: sorted, defaultEffort });
-  }
-  return out;
-}
-
-async function loadAgyCatalog() {
-  try {
-    const { stdout } = await execFileAsync(CLI_BINS.antigravity, ['models'], {
-      timeout: 15000,
-      env: { ...process.env, NO_COLOR: '1' },
-    });
-    const parsed = parseAgyModelsOutput(stdout);
-    if (parsed.length > 0) return parsed;
-  } catch {}
-  return FALLBACK_AGY_MODELS;
-}
+// NOTE: Antigravity (`agy`) CLI execution & catalog probing are intentionally disabled
+// per ToS compliance policy. Antigravity is strictly read-only local telemetry
+// (`token-analytics-engine.mjs` local transcripts + manual quota ledger).
 
 // ============================================================================
-// 2. Codex (`~/.codex/models_cache.json`)
+// 1. Codex (`~/.codex/models_cache.json`)
 // ============================================================================
 const FALLBACK_CODEX_MODELS = [
   {
@@ -572,8 +462,7 @@ export async function getRawCatalog(providerId, force = false) {
     return cached.items;
   }
   let items = [];
-  if (providerId === 'antigravity-cli') items = await loadAgyCatalog();
-  else if (providerId === 'codex-cli') items = await loadCodexCatalog();
+  if (providerId === 'codex-cli') items = await loadCodexCatalog();
   else if (providerId === 'kiro-cli') items = await loadKiroCatalog();
   catalogCache.set(providerId, { at: Date.now(), items });
   return items;
@@ -636,28 +525,19 @@ export async function resolveProviderModel(providerId, modelId) {
   };
 }
 
-export async function resolveCliModelArg(providerId, modelId, reasoningEffort) {
-  if (providerId !== 'antigravity-cli') return modelId;
-  const items = await getRawCatalog(providerId);
-  const found = items.find((m) => m.id === modelId);
-  if (found && found.variantMap && reasoningEffort && found.variantMap[reasoningEffort]) {
-    return found.variantMap[reasoningEffort];
-  }
-  if (found && found.variantMap && found.defaultEffort && found.variantMap[found.defaultEffort]) {
-    return found.variantMap[found.defaultEffort];
-  }
+export async function resolveCliModelArg(_providerId, modelId, _reasoningEffort) {
   return modelId;
 }
 
 /**
- * Returns live cascading engine -> models -> efforts catalog for Multi-Agent Dispatch UI.
+ * Returns live cascading engine -> models -> efforts catalog for Model Management UI.
  * Respects `~/.harness/state/enabled-models.json` unless `includeDisabled` is true.
+ * NOTE: Antigravity is intentionally excluded (read-only local telemetry only).
  */
 export async function getAllDispatchModels(force = false, { includeDisabled = false } = {}) {
   if (force) clearCatalogCache();
-  const [omlx, antigravity, codex, kiro, devin, workbuddy] = await Promise.all([
+  const [omlx, codex, kiro, devin, workbuddy] = await Promise.all([
     loadOmlxModels(),
-    getRawCatalog('antigravity-cli', force),
     getRawCatalog('codex-cli', force),
     getRawCatalog('kiro-cli', force),
     loadDevinModels(force),
@@ -704,18 +584,6 @@ export async function getAllDispatchModels(force = false, { includeDisabled = fa
       label: 'oMLX Local (Apple Silicon · 零成本)',
       supportsEffort: false,
       models: omlx,
-    },
-    antigravity: {
-      label: 'Antigravity CLI (agy)',
-      supportsEffort: true,
-      models: antigravity.map((m) => ({
-        id: m.id,
-        name: m.name,
-        description: m.description,
-        contextWindow: m.contextWindow,
-        efforts: m.efforts,
-        defaultEffort: m.defaultEffort,
-      })),
     },
     codex: {
       label: 'OpenAI Codex CLI (GPT-6)',

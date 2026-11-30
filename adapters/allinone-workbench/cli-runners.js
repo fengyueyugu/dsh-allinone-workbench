@@ -2,7 +2,7 @@
  * Official Local CLI Streaming Runners with Exact DSH Telemetry Normalization
  * (Zero API Proxy, Zero Token Interception)
  *
- * Ensures every official CLI (Antigravity / Codex / Kiro) produces accurate,
+ * Ensures every official CLI (Codex / Kiro) produces accurate,
  * DSH-spec `usage` buckets (`inputTokens` = UNCACHED input, `cacheReadTokens`,
  * `cacheWriteTokens`, `outputTokens`, `reasoningTokens`, `totalTokens`) so DSH's
  * bottom status bar (tok/s, total tokens, cache hit %, dsh-cost-meter, context %)
@@ -27,7 +27,7 @@ const AUTH_ERROR_PATTERNS = [
   /invalid_grant/i,
   /token (?:expired|invalid|revoked)/i,
   /session expired/i,
-  /run [`'"]?(?:codex login|kiro-cli login|agy)/i,
+  /run [`'"]?(?:codex login|kiro-cli login)/i,
   /login required/i,
   /no credentials/i,
   /missing credentials/i,
@@ -85,76 +85,8 @@ export function normalizeDshUsage({
   };
 }
 
-export function parseAgyEvent(obj, state) {
-  const events = [];
-  if (!obj || typeof obj !== 'object') return events;
-
-  const cid = obj.conversation_id || obj.step_update?.conversation_id || obj.result?.conversation_id;
-  if (cid && cid !== state.sessionId) {
-    state.sessionId = cid;
-    events.push({ kind: 'session', sessionId: cid });
-  }
-
-  if (obj.event === 'step_update' && obj.step_update) {
-    const su = obj.step_update;
-    const stepType = String(su.step_type || '');
-    const thoughtDelta = su.thought_delta || su.thinking_delta || su.reasoning_delta;
-    if (typeof thoughtDelta === 'string' && thoughtDelta.length > 0) {
-      events.push({ kind: 'reasoning', text: thoughtDelta });
-    }
-    if (stepType === 'agent_response') {
-      if (typeof su.text_delta === 'string' && su.text_delta.length > 0) {
-        state.emittedText = true;
-        events.push({ kind: 'text', text: su.text_delta });
-      }
-    } else if (stepType && stepType !== 'user_input' && stepType !== 'thought') {
-      const stepKey = `${su.step_index}:${stepType}`;
-      if (!state.seenSteps.has(stepKey) && (su.state === 'ACTIVE' || su.state === 'DONE')) {
-        state.seenSteps.add(stepKey);
-        const label = su.tool_name || su.summary || stepType;
-        events.push({ kind: 'reasoning', text: `\n🔧 [Antigravity] ${label}\n` });
-      }
-    }
-    if (su.usage && typeof su.usage === 'object') {
-      state.lastUsage = su.usage;
-    }
-  } else if (obj.event === 'result' && obj.result) {
-    const r = obj.result;
-    if (r.usage && typeof r.usage === 'object') state.lastUsage = r.usage;
-    if (r.status && r.status !== 'SUCCESS') {
-      const msg = r.error || r.message || r.response || `Antigravity CLI exited with status ${r.status}`;
-      if (isAuthErrorText(msg)) events.push({ kind: 'auth-error', detail: msg });
-      else if (isResumeNotFoundText(msg)) events.push({ kind: 'resume-not-found', detail: msg });
-      else events.push({ kind: 'error', detail: msg });
-    } else if (!state.emittedText && typeof r.response === 'string' && r.response.trim()) {
-      state.emittedText = true;
-      events.push({ kind: 'text', text: r.response });
-    }
-    if (state.lastUsage) {
-      const u = state.lastUsage;
-      const thinking = Number(u.thinking_tokens) || 0;
-      const outTok = (Number(u.output_tokens) || 0) + thinking;
-      events.push({
-        kind: 'usage',
-        usage: normalizeDshUsage({
-          rawInput: Number(u.input_tokens) || 0,
-          cacheRead: Number(u.cache_read_tokens) || 0,
-          cacheWrite: Number(u.cache_write_tokens) || 0,
-          output: outTok,
-          reasoning: thinking,
-          rawInputIncludesCache: true,
-        }),
-      });
-    }
-  } else if (obj.event === 'error' || obj.error) {
-    const msg = typeof obj.error === 'string' ? obj.error : obj.error?.message || obj.message || JSON.stringify(obj);
-    if (isAuthErrorText(msg)) events.push({ kind: 'auth-error', detail: msg });
-    else if (isResumeNotFoundText(msg)) events.push({ kind: 'resume-not-found', detail: msg });
-    else events.push({ kind: 'error', detail: msg });
-  }
-
-  return events;
-}
+// NOTE: Antigravity (`agy`) CLI invocation is intentionally removed per ToS compliance policy.
+// Use the official Antigravity IDE / App directly; this workbench retains only local read-only telemetry.
 
 export function parseCodexEvent(obj, state) {
   const events = [];
@@ -344,17 +276,8 @@ export function buildCliCommand({
   dshPath,
   externalSessionId,
 }) {
-  if (cliKey === 'antigravity') {
-    const args = [
-      '--output-format', 'stream-json',
-      '--dangerously-skip-permissions',
-      '--model', cliModelArg,
-    ];
-    if (reasoningEffort) args.push('--effort', reasoningEffort);
-    if (externalSessionId) args.push('-r', externalSessionId);
-    if (dshPath && targetPath && dshPath !== targetPath) args.push('--add-dir', dshPath);
-    args.push(`--print=${prompt}`);
-    return { bin: CLI_BINS.antigravity, args, cwd: targetPath };
+  if (cliKey === 'antigravity' || cliKey === 'agy') {
+    throw new Error('Antigravity CLI 执行已按合规策略禁用（仅保留本地只读日志统计），请直接使用官方 Antigravity 客户端。');
   }
 
   if (cliKey === 'codex') {
@@ -457,12 +380,7 @@ export async function* runOfficialCliStream({
     child.once('error', (err) => resolve({ code: -1, error: err }));
   });
 
-  const parseFn =
-    cliKey === 'antigravity'
-      ? parseAgyEvent
-      : cliKey === 'codex'
-        ? parseCodexEvent
-        : parseKiroEvent;
+  const parseFn = cliKey === 'codex' ? parseCodexEvent : parseKiroEvent;
 
   const state = {
     sessionId: externalSessionId || null,

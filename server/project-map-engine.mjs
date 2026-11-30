@@ -3,8 +3,10 @@
  * Project Mapping & Official CLI Auth Engine (Zero API Proxy, Local-Only)
  *
  * Manages 1:1 / user-selected mappings between DeepSeek Harness workspaces and
- * official third-party CLIs (Antigravity, Codex, Kiro), plus official CLI login
+ * official third-party CLIs (Codex, Kiro), plus official CLI login
  * detection and browser-login launch helpers.
+ * (Antigravity is strictly read-only local telemetry; zero `agy` invocation or
+ * `~/.gemini/projects.json` mutation.)
  *
  * Persistent state: ~/.harness/state/project-map.json
  */
@@ -25,7 +27,6 @@ const OMLX_SETTINGS_PATH = path.join(HOME, '.omlx', 'settings.json');
 const CLAUDE_SETTINGS_PATH = path.join(HOME, '.claude', 'settings.json');
 const OPENCODE_CONFIG_PATH = path.join(HOME, '.config', 'opencode', 'opencode.json');
 const OPENCODE_AUTH_PATH = path.join(HOME, '.local', 'share', 'opencode', 'auth.json');
-const GEMINI_PROJECTS_PATH = path.join(HOME, '.gemini', 'projects.json');
 const CODEX_CONFIG_PATH = path.join(HOME, '.codex', 'config.toml');
 const OMLX_BASE = resolveOmlxBase();
 const AUTH_AUGMENTED_PATH = AUGMENTED_PATH;
@@ -46,7 +47,6 @@ function findCliBin(name, fallbacks = []) {
 }
 
 export const CLI_BINS = {
-  antigravity: findCliBin('agy', [path.join(HOME, '.gemini', 'bin', 'agy'), path.join(HOME, '.local', 'bin', 'agy')]),
   codex: findCliBin('codex', ['/Applications/Codex.app/Contents/Resources/codex']),
   kiro: findCliBin('kiro-cli', [path.join(HOME, '.local', 'bin', 'kiro-cli')]),
   claude: findCliBin('claude', [path.join(HOME, '.local', 'bin', 'claude')]),
@@ -60,7 +60,6 @@ export const ENGINE_AUTH_ORDER = [
   'deepseek-apikey',
   'deepseek-account',
   'omlx',
-  'antigravity',
   'codex',
   'kiro',
   'claude',
@@ -107,16 +106,6 @@ export const CLI_META = {
     apiKeyHelpUrl: 'http://127.0.0.1:8001',
     officialLoginCmd: `${CLI_BINS.omlx} serve`,
     officialLoginSummary: '本机 127.0.0.1:8001 Apple Silicon 本地推理服务，支持免密访问或配置本地 API Key。',
-  },
-  antigravity: {
-    key: 'antigravity',
-    providerId: 'antigravity-cli',
-    displayName: 'Antigravity (CLI)',
-    authType: 'oauth',
-    supportsBrowserLogin: true,
-    supportsApiKey: false,
-    officialLoginCmd: `${CLI_BINS.antigravity}`,
-    officialLoginSummary: '点击「一键浏览器登录」打开 Antigravity 官方客户端或终端 `agy`，按 Google 网页 OAuth 完成登录并持久保持登录态。',
   },
   codex: {
     key: 'codex',
@@ -297,80 +286,6 @@ export function lookupDshWorkspaceMeta(cwd) {
 const discoveryCache = new Map();
 const DISCOVERY_TTL_MS = 45_000;
 
-async function discoverAntigravityProjects() {
-  const byPath = new Map();
-
-  // 1. ~/.gemini/projects.json
-  try {
-    if (fs.existsSync(GEMINI_PROJECTS_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(GEMINI_PROJECTS_PATH, 'utf8'));
-      const projects = parsed?.projects || {};
-      for (const [rawPath, name] of Object.entries(projects)) {
-        const norm = normalizeDirPath(rawPath);
-        if (!norm || norm === '/' || norm === HOME) continue;
-        byPath.set(norm, {
-          id: norm,
-          name: String(name || path.basename(norm)),
-          path: norm,
-          normalizedPath: norm,
-          source: 'gemini-projects.json',
-          exists: fs.existsSync(norm),
-        });
-      }
-    }
-  } catch {}
-
-  // 2. SQLite conversation_summaries.db (antigravity + antigravity-cli), read-only
-  const dbs = [
-    path.join(HOME, '.gemini', 'antigravity', 'conversation_summaries.db'),
-    path.join(HOME, '.gemini', 'antigravity-cli', 'conversation_summaries.db'),
-  ];
-  for (const dbPath of dbs) {
-    if (!fs.existsSync(dbPath)) continue;
-    try {
-      const { stdout } = await execFileAsync(
-        '/usr/bin/sqlite3',
-        ['-readonly', '-json', dbPath, "SELECT DISTINCT workspace_uris, project_id FROM conversation_summaries WHERE workspace_uris IS NOT NULL AND workspace_uris != '' LIMIT 100;"],
-        { timeout: 3000 }
-      );
-      const rows = JSON.parse(stdout || '[]');
-      for (const row of rows) {
-        let uris = [];
-        try {
-          uris = JSON.parse(row.workspace_uris || '[]');
-        } catch {
-          if (typeof row.workspace_uris === 'string') uris = [row.workspace_uris];
-        }
-        for (const uri of uris) {
-          if (typeof uri !== 'string') continue;
-          const raw = uri.startsWith('file://') ? decodeURIComponent(uri.slice('file://'.length)) : uri;
-          const norm = normalizeDirPath(raw);
-          if (!norm || norm === '/' || norm === HOME) continue;
-          const prev = byPath.get(norm);
-          const projId = row.project_id && row.project_id !== 'outside-of-project' ? row.project_id : undefined;
-          if (!prev) {
-            byPath.set(norm, {
-              id: norm,
-              name: path.basename(norm),
-              path: norm,
-              normalizedPath: norm,
-              source: 'antigravity-history',
-              agyProjectId: projId,
-              exists: fs.existsSync(norm),
-            });
-          } else if (projId && !prev.agyProjectId) {
-            prev.agyProjectId = projId;
-          }
-        }
-      }
-    } catch {
-      // Non-fatal if sqlite3 locked or unavailable.
-    }
-  }
-
-  return [...byPath.values()].filter((p) => p.exists);
-}
-
 function discoverCodexProjects() {
   const byPath = new Map();
   try {
@@ -448,8 +363,7 @@ export async function discoverThirdPartyProjects(cliKey, force = false) {
     return cached.items;
   }
   let items = [];
-  if (cliKey === 'antigravity') items = await discoverAntigravityProjects();
-  else if (cliKey === 'codex') items = discoverCodexProjects();
+  if (cliKey === 'codex') items = discoverCodexProjects();
   else if (cliKey === 'kiro') items = await discoverKiroProjects();
   discoveryCache.set(cliKey, { at: Date.now(), items });
   return items;
@@ -503,25 +417,6 @@ export function scoreProjectSimilarity(dshTitle, dshPath, candidate) {
   return score;
 }
 
-function registerGeminiProjectJson(targetPath, targetName) {
-  try {
-    let data = { projects: {} };
-    if (fs.existsSync(GEMINI_PROJECTS_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(GEMINI_PROJECTS_PATH, 'utf8'));
-      if (parsed && typeof parsed === 'object') data = parsed;
-      if (!data.projects || typeof data.projects !== 'object') data.projects = {};
-    }
-    const norm = normalizeDirPath(targetPath);
-    if (!data.projects[norm]) {
-      data.projects[norm] = targetName || path.basename(norm);
-      fs.mkdirSync(path.dirname(GEMINI_PROJECTS_PATH), { recursive: true });
-      fs.writeFileSync(GEMINI_PROJECTS_PATH, JSON.stringify(data, null, 2) + '\n', 'utf8');
-    }
-  } catch {
-    // Non-fatal
-  }
-}
-
 export function saveProjectMapping({
   dshPath,
   dshTitle,
@@ -529,7 +424,6 @@ export function saveProjectMapping({
   mode = 'mapped',
   targetPath,
   targetName,
-  agyProjectId,
   persist = true,
 }) {
   const normDsh = normalizeDirPath(dshPath);
@@ -540,16 +434,11 @@ export function saveProjectMapping({
   if (mode === 'created' && normTarget && !fs.existsSync(normTarget)) {
     fs.mkdirSync(normTarget, { recursive: true });
   }
-  if (cliKey === 'antigravity' && normTarget) {
-    registerGeminiProjectJson(normTarget, finalTargetName);
-    discoveryCache.delete('antigravity');
-  }
 
   const mapping = {
     mode,
     targetPath: normTarget,
     targetName: finalTargetName,
-    ...(agyProjectId ? { agyProjectId } : {}),
     updatedAt: new Date().toISOString(),
   };
 
@@ -621,7 +510,6 @@ export async function resolveProjectMappingLocal({ dshPath, dshTitle, cliKey, fo
       mode: autoMode,
       targetPath: best.normalizedPath,
       targetName: best.name,
-      agyProjectId: best.agyProjectId,
       persist: true,
     });
     return {
@@ -676,7 +564,7 @@ export async function resolveProjectMappingAuto({ dshPath, dshTitle, cliKey, for
 
 export async function autoAlignAllWorkspaces() {
   const workspaces = listDshWorkspaces();
-  const cliKeys = ['antigravity', 'codex', 'kiro'];
+  const cliKeys = ['codex', 'kiro'];
   let alignedCount = 0;
   for (const ws of workspaces) {
     for (const cliKey of cliKeys) {
@@ -693,12 +581,11 @@ export async function autoAlignAllWorkspaces() {
 
 export async function getFullProjectMapSnapshot() {
   const dshWorkspaces = listDshWorkspaces();
-  const [antigravity, codex, kiro] = await Promise.all([
-    discoverThirdPartyProjects('antigravity', false),
+  const [codex, kiro] = await Promise.all([
     discoverThirdPartyProjects('codex', false),
     discoverThirdPartyProjects('kiro', false),
   ]);
-  const thirdParty = { antigravity, codex, kiro };
+  const thirdParty = { codex, kiro };
 
   // Ensure every DSH workspace has an automatic exact-match or same-name same-dir mapping ready
   const state = loadProjectMapFile();
@@ -707,7 +594,7 @@ export async function getFullProjectMapSnapshot() {
     if (!state.mappings[ws.normalizedPath]) {
       state.mappings[ws.normalizedPath] = { dshTitle: ws.title };
     }
-    for (const cliKey of ['antigravity', 'codex', 'kiro']) {
+    for (const cliKey of ['codex', 'kiro']) {
       if (state.mappings[ws.normalizedPath][cliKey]?.targetPath) continue;
       const list = thirdParty[cliKey] || [];
       const exactPath = list.find((c) => c.normalizedPath === ws.normalizedPath);
@@ -720,11 +607,9 @@ export async function getFullProjectMapSnapshot() {
           mode: exactPath ? 'auto-path' : 'auto-name',
           targetPath: match.normalizedPath,
           targetName: match.name,
-          ...(match.agyProjectId ? { agyProjectId: match.agyProjectId } : {}),
           updatedAt: new Date().toISOString(),
         };
       } else {
-        if (cliKey === 'antigravity') registerGeminiProjectJson(ws.normalizedPath, ws.title);
         state.mappings[ws.normalizedPath][cliKey] = {
           mode: 'auto-created',
           targetPath: ws.normalizedPath,
@@ -1106,23 +991,6 @@ async function _probeCliAuthNow(cliKey) {
         detail: String(err.stderr || err.message || '').trim().slice(0, 200),
       });
     }
-  } else if (cliKey === 'antigravity') {
-    try {
-      const { stdout } = await execFileAsync(CLI_BINS.antigravity, ['models'], { timeout: 15000, env });
-      const clean = stdout.replace(/\x1B\[[0-9;]*[a-zA-Z]/g, '');
-      const hasModels = /gemini-|claude-/i.test(clean);
-      result = makeBaseAuthResult(cliKey, {
-        loggedIn: hasModels,
-        configured: hasModels,
-        accountLabel: hasModels ? 'Antigravity 官方账号已登录' : '未登录',
-      });
-    } catch (err) {
-      result = makeBaseAuthResult(cliKey, {
-        loggedIn: false,
-        accountLabel: '未登录或需要重新认证',
-        detail: String(err.stderr || err.message || '').trim().slice(0, 200),
-      });
-    }
   } else if (cliKey === 'claude') {
     let oauthLoggedIn = false;
     let authMethod = 'none';
@@ -1480,17 +1348,7 @@ export async function launchOfficialLogin(cliKey, { hostBridge = null } = {}) {
     };
   }
 
-  // 3. Desktop app OAuth launchers (Antigravity, WorkBuddy)
-  if (key === 'antigravity' && fs.existsSync('/Applications/Antigravity.app')) {
-    await execFileAsync('open', ['-a', 'Antigravity'], { timeout: 5000 });
-    return {
-      ok: true,
-      launched: true,
-      mode: 'app',
-      command: 'open -a Antigravity',
-      message: '已为你打开 Antigravity 官方客户端，请在客户端内完成 Google 官方网页登录并保持登录态。',
-    };
-  }
+  // 3. Desktop app OAuth launcher (WorkBuddy)
   if (key === 'workbuddy' && fs.existsSync('/Applications/WorkBuddy.app')) {
     await execFileAsync('open', ['-a', 'WorkBuddy'], { timeout: 5000 });
     return {
@@ -1502,7 +1360,7 @@ export async function launchOfficialLogin(cliKey, { hostBridge = null } = {}) {
     };
   }
 
-  // 4. Official CLI browser OAuth flows (Codex, Kiro, Claude, OpenCode, Devin, fallback agy/codebuddy)
+  // 4. Official CLI browser OAuth flows (Codex, Kiro, Claude, OpenCode, Devin, fallback codebuddy)
   const cmdMap = {
     codex: `${CLI_BINS.codex} login`,
     kiro: `${CLI_BINS.kiro} login`,
@@ -1510,7 +1368,6 @@ export async function launchOfficialLogin(cliKey, { hostBridge = null } = {}) {
     opencode: `${CLI_BINS.opencode} auth login`,
     devin: `${CLI_BINS.devin} auth login`,
     workbuddy: `${CLI_BINS.workbuddy}`,
-    antigravity: `${CLI_BINS.antigravity}`,
   };
   const shellCmd = cmdMap[key] || meta.officialLoginCmd;
 

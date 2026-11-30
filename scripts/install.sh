@@ -126,7 +126,6 @@ done
 echo "==> [4/5] Detecting local AI model engines..."
 for spec in \
   "omlx:oMLX Local" \
-  "agy:Antigravity CLI" \
   "codex:OpenAI Codex CLI" \
   "kiro-cli:AWS Kiro CLI" \
   "claude:Claude Code CLI" \
