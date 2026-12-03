@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29T17:22:45.678Z",
+  "updatedAt": "2026-12-01T17:32:00.000Z",
   "modules": [
     {
       "id": "01-persona-and-communication",
@@ -23,7 +23,7 @@
       "file": "03-engineering-and-verification.md",
       "title": "03 · 工程纪律与确定性门禁",
       "badge": "质量门禁",
-      "description": "最小改动、树外解耦、先验证后汇报、小步提交与文档同步",
+      "description": "最小改动、树外解耦、确定性门禁、防测试作弊、失败熔断、独立审校与结构化交接",
       "enabled": true
     },
     {
@@ -31,7 +31,7 @@
       "file": "04-progressive-disclosure.md",
       "title": "04 · 任务路由与按需规范",
       "badge": "渐进披露",
-      "description": "仅在触发开发计划/审计报告/调研设计时按需加载详版模板，节省日常上下文",
+      "description": "仅在触发开发计划/审计报告/调研设计/Agent 架构时按需加载详版模板与 Skill，节省日常上下文",
       "enabled": true
     },
     {
